@@ -171,7 +171,7 @@ const drawLife = t => {
   }
 };
 // Which animals win when there is not room for all of them
-const ORDER = ['CYP', 'USA', 'BRA', 'CHN', 'AUS', 'EGY', 'IND', 'CAN', 'TZA', 'RUS', 'GRL', 'ARG', 'MDG', 'NOR', 'ESP', 'GRC', 'JPN', 'SAU', 'IDN', 'NZL', 'MEX', 'ZAF', 'PER', 'GBR', 'ITA', 'FRA', 'DEU', 'KEN', 'NGA', 'MAR', 'THA', 'TUR', 'VNM', 'NLD', 'CRI', 'ECU', 'CHL', 'FJI', 'ISL', 'FIN', 'UKR', 'POL', 'COL', 'NAM', 'ETH', 'MNG', 'PNG', 'SWE', 'IRL', 'PRT', 'ROU', 'BGR', 'AUT', 'CHE', 'DNK', 'BEL', 'LBN', 'JOR', 'ARE', 'PHL', 'LKA', 'KOR', 'NPL', 'TUN', 'GHA', 'UGA', 'CUB', 'JAM', 'BOL', 'WSM'];
+const ORDER = ['CYP', 'USA', 'BRA', 'CHN', 'AUS', 'EGY', 'IND', 'CAN', 'TZA', 'RUS', 'GRL', 'ARG', 'MDG', 'NOR', 'ESP', 'GRC', 'JPN', 'SAU', 'IDN', 'NZL', 'MEX', 'ZAF', 'PER', 'GBR', 'ITA', 'FRA', 'DEU', 'KEN', 'NGA', 'MAR', 'THA', 'TUR', 'VNM', 'NLD', 'CRI', 'ECU', 'CHL', 'FJI', 'ISL', 'FIN', 'UKR', 'POL', 'COL', 'NAM', 'ETH', 'MNG', 'PNG', 'SWE', 'IRL', 'PRT', 'ROU', 'BGR', 'AUT', 'CHE', 'DNK', 'BEL', 'LBN', 'JOR', 'ARE', 'PHL', 'LKA', 'KOR', 'NPL', 'TUN', 'GHA', 'UGA', 'CUB', 'JAM', 'BOL', 'WSM', 'KAZ', 'DZA', 'COD', 'VEN', 'IRN', 'PAK', 'SYR', 'CMR', 'SEN', 'ZWE', 'GTM', 'URY', 'MYS', 'BGD', 'VUT', 'GEO', 'ARM', 'KHM', 'HUN', 'SRB', 'LTU', 'CZE', 'HRV', 'EST', 'ALB', 'MLT', 'SVN', 'PAN', 'ISR', 'PSE'];
 
 /* ---------- the frame loop ---------- */
 let lifeAt = 0;
@@ -227,9 +227,9 @@ const card = () => {
   if (here) {
     const p = byId[here], q = PAGES[here], n = q ? q[0] : people(p.pop), lang = q ? q[1] : and(p.lang) + (p.more ? ' and more' : '');
     const note = NOTES[here] || (p.of ? `Part of: ${p.of}` : `In ${c.name}`);
-    el.innerHTML = top(`Back to ${c.name}`) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(note)}</p></div></div>` + facts([['People', p.pop || q ? n : ''], ['Language', lang], ['Capital city', CAPITALS[here] || p.cap]]) +
+    el.innerHTML = top(`Back to ${c.name}`) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(note)}</p></div></div>` + facts([['People', p.pop || q ? n : ''], ['Language', lang], ['Capital city', CAPITALS[here] ?? p.cap]]) +
       (q ? plate('Famous place', q[4][0], 'place-' + here, q[4][1]) + `<div class="pair">${plate('Animal', ...q[2])}${plate('Food', ...q[3])}</div>` : '') + (q ? '' : '<p class="say">The pictures for this country are still being drawn.</p>');
-    speech = q ? `${p.name}. ${q[4][0]}. ${q[4][1]} ${q[2][0]}. ${q[2][2]} ${q[3][0]}. ${q[3][2]} ${n} people live here. People speak ${q[1]}.` : `${p.name}. ${p.pop ? n + ' people live here.' : ''} ${lang ? `People speak ${lang}.` : ''} ${p.cap ? `The capital city is ${CAPITALS[here] || p.cap}.` : ''}`;
+    speech = q ? `${p.name}. ${q[4][0]}. ${q[4][1]} ${q[2][0]}. ${q[2][2]} ${q[3][0]}. ${q[3][2]} ${n} people live here. People speak ${q[1]}.` : `${p.name}. ${p.pop ? n + ' people live here.' : ''} ${lang ? `People speak ${lang}.` : ''} ${(CAPITALS[here] ?? p.cap) ? `The capital city is ${CAPITALS[here] ?? p.cap}.` : ''}`;
   } else {
     const mine = places.filter(p => p.cont === cont && p.name && cont !== 'an'), chips = l => `<div class="names">${l.map(p => `<button data-p="${p.id}"${PAGES[p.id] ? ' class="pic"' : ''}>${flag(p)}${esc(p.name)}</button>`).join('')}</div>`;
     const A = mine.filter(p => PAGES[p.id]), B = mine.filter(p => !PAGES[p.id] && p.real), C = mine.filter(p => !PAGES[p.id] && !p.real);

@@ -32,6 +32,8 @@ Run `npm install` before any build command.
 
 Cyprus is drawn as one island. Crimea is drawn in Ukraine and Western Sahara is separate from Morocco, as the United Nations lists them. Somaliland is part of Somalia. Russia is split between Europe and Asia at the Ural Mountains. These choices are at the top of `tools/build-map.mjs`.
 
+The capital line is left out for Israel and Palestine, because the status of Jerusalem is disputed. Change this in `CAPITALS` in `js/content.js`.
+
 ## Credits
 
 Animals, foods and some scenery: [OpenMoji](https://openmoji.org), CC BY-SA 4.0, recoloured. Pictures in `data/pictures.json` that use them are under the same licence. Borders: Natural Earth (public domain). Flags: flag-icons (MIT). Capitals and languages: mledoze/countries (ODbL). Fonts: Andika and IM Fell DW Pica (SIL Open Font Licence).
