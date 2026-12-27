@@ -1,0 +1,22 @@
+{
+  "name": "world-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "map": "node tools/build-map.mjs",
+    "art": "node tools/build-art.mjs",
+    "flags": "node tools/build-flags.mjs"
+  },
+  "devDependencies": {
+    "d3-geo": "^3.1.2",
+    "flag-icons": "^7.10.0",
+    "openmoji": "^17.0.0",
+    "polygon-clipping": "^0.15.7",
+    "topojson-client": "^3.1.0",
+    "topojson-server": "^3.0.1",
+    "topojson-simplify": "^3.0.3",
+    "world-countries": "^5.1.0",
+    "playwright": "*"
+  }
+}

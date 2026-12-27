@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Our world atlas</title>
+<meta name="claude:search" content="An illustrated world map for young children to explore on a classroom smart board or tablet. Tap Continents or Countries to colour the map, then tap a place to fly to it and see its animal, food, famous landmark, people and language. Looks like a hand-drawn picture atlas with a teal sea and a red cover. Also: kids' geography map, interactive globe, class atlas.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/atlas.css">
+</head>
+<body>
+<nav id="cover" aria-label="Atlas">
+  <h1>Our world atlas</h1>
+  <div id="modes">
+    <button id="mode-continents" aria-pressed="false">Continents</button>
+    <button id="mode-countries" aria-pressed="false">Countries</button>
+  </div>
+  <div id="list"></div>
+  <button id="surprise">Surprise me!</button>
+  <button id="credits">Picture credits</button>
+</nav>
+<main id="map">
+  <canvas id="land"></canvas>
+  <canvas id="ghost" aria-hidden="true"></canvas>
+  <canvas id="life" role="img" aria-label="Map of the world. Use the lists beside it to choose a place."></canvas>
+  <div id="neatline"></div>
+  <p id="hint" role="status">Unrolling the map…</p>
+  <div id="tools">
+    <button id="home" hidden>Whole world</button>
+    <button id="in" aria-label="Zoom in">+</button>
+    <button id="out" aria-label="Zoom out">−</button>
+    <button id="full" hidden>Full screen</button>
+  </div>
+  <aside id="card" aria-live="polite" tabindex="-1" hidden></aside>
+</main>
+<dialog id="look"><img id="look-img" alt=""><div><h2 id="look-name"></h2><p id="look-text"></p><button id="look-close">Close</button></div></dialog>
+<dialog id="about"><h2>Picture credits</h2>
+<p>Animals, foods and some scenery are adapted from OpenMoji, the open-source emoji project, licensed CC BY-SA 4.0. They have been recoloured, and the landmark scenes that use them are shared under the same licence.</p>
+<p>Borders: Natural Earth. Flags: flag-icons. Capitals and languages: mledoze/countries. Lettering: Andika and IM Fell.</p>
+<p>Numbers of people are rounded. They were last written in December 2026.</p><button>Close</button></dialog>
+<script src="js/content.js"></script>
+<script src="js/atlas.js"></script>
+</body>
+</html>
