@@ -22,7 +22,7 @@ let mode = '', cont = '', here = '';          // what is lit, which continent, w
 let cam = { x: 0, y: 0, w: 220000 }, flight = null, dirty = true, W = 1, H = 1, dpr = 1;
 const land = $('land'), life = $('life'), g = land.getContext('2d'), a = life.getContext('2d');
 const pics = {}, sheet = {}, links = {}; let codes = [];
-const art = name => links[name] ||= URL.createObjectURL(new Blob([sheet[name]], { type: 'image/svg+xml' }));
+const art = name => name.startsWith('photos/') ? name : links[name] ||= URL.createObjectURL(new Blob([sheet[name]], { type: 'image/svg+xml' }));
 const pic = (name, px = 320) => {               // drawings are turned into bitmaps once, so zooming stays smooth
   if (!pics[name]) { const p = pics[name] = {}, im = new Image(); im.onload = () => { for (const n of [320, 160, 80]) { const c = p[n] = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').drawImage(im, 0, 0, n, n); } dirty = true; }; im.src = art(name); }
   return pics[name][px * dpr <= 80 ? 80 : px * dpr <= 160 ? 160 : 320];
@@ -157,6 +157,7 @@ const drawLife = t => {
     const z = me ? Math.max(70, Math.min(170 * big, px * .34)) : (cont ? Math.max(44, Math.min(88 * big, 34 + px * .16)) : 40 * big * (W < 700 ? .7 : 1)), im = pic(PAGES[p.id][2][1], z);
     const label = zoomed && (cont || px > 110), ls = me ? small * 1.7 : small;
     a.font = `700 ${ls}px Andika`; const lw = label ? a.measureText(p.name).width + 8 : 0, w = Math.max(z, lw), h = z + (label ? ls * 1.150 : 0);
+    if (me && PHOTOS[p.id]) { text(p.name, x, y, ls * 1.3, { bold: 1, halo: '#fff8e8' }); taken.push([x - lw * .65, y - ls, lw * 1.3, ls * 2]); p.shown = 1; continue; } // the photos show the animal
     if (me) { taken.push([x - w / 2, y - h / 2, w, h]); }
     else { let ok = false; for (const [ox, oy] of cont ? [[0, 0], [0, -h * .5], [0, h * .5], [w * .5, 0], [-w * .5, 0]] : [[0, 0]]) if (free(x + ox - w / 2, y + oy - h / 2, w, h)) { x += ox; y += oy; ok = true; break; } if (!ok) { p.shown = 0; continue; } }
     if (im) a.drawImage(im, x - z / 2, y - h / 2, z, z);
@@ -227,7 +228,12 @@ const card = () => {
   if (here) {
     const p = byId[here], q = PAGES[here], n = q ? q[0] : people(p.pop), lang = q ? q[1] : and(p.lang) + (p.more ? ' and more' : '');
     const note = NOTES[here] || (p.of ? `Part of: ${p.of}` : `In ${c.name}`);
-    el.innerHTML = top(`Back to ${c.name}`) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(note)}</p></div></div>` + facts([['People', p.pop || q ? n : ''], ['Language', lang], ['Capital city', CAPITALS[here] ?? p.cap]]) +
+    const shots = q && PHOTOS[here], info = facts([['People', p.pop || q ? n : ''], ['Language', lang], ['Capital city', CAPITALS[here] ?? p.cap]]);
+    if (shots) {
+      const words = { place: ['Famous place', q[4][0], 'place-' + here, q[4][1]], animal: ['Animal', ...q[2]], food: ['Food', ...q[3]] };
+      const [lead, ...rest] = Object.keys(shots).filter(k => words[k]).map(k => { const w = [...words[k]]; if (shots[k]) w[2] = `photos/${here}-${k}.jpg`; return plate(...w); });
+      el.innerHTML = top(`Back to ${c.name}`) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(note)}</p></div></div><div class="story${shots.tall ? ' tall' : ''}"><div class="lead">${lead}</div>${info}<div class="rest">${rest.join('')}</div></div>`;
+    } else el.innerHTML = top(`Back to ${c.name}`) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(note)}</p></div></div>` + info +
       (q ? plate('Famous place', q[4][0], 'place-' + here, q[4][1]) + `<div class="pair">${plate('Animal', ...q[2])}${plate('Food', ...q[3])}</div>` : '') + (q ? '' : '<p class="say">The pictures for this country are still being drawn.</p>');
     speech = q ? `${p.name}. ${q[4][0]}. ${q[4][1]} ${q[2][0]}. ${q[2][2]} ${q[3][0]}. ${q[3][2]} ${n} people live here. People speak ${q[1]}.` : `${p.name}. ${p.pop ? n + ' people live here.' : ''} ${lang ? `People speak ${lang}.` : ''} ${(CAPITALS[here] ?? p.cap) ? `The capital city is ${CAPITALS[here] ?? p.cap}.` : ''}`;
   } else {
@@ -282,7 +288,7 @@ $('surprise').onclick = () => { const l = ORDER.filter(i => i !== here && i !== 
 $('card').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if ('back' in b.dataset) here ? go(cont, '') : go('', ''); else if ('read' in b.dataset) read(); else if (b.dataset.p) visit(b.dataset.p);
-  else if (b.dataset.look) { $('look-img').src = art(b.dataset.look); $('look-img').alt = $('look-name').textContent = b.dataset.name; $('look-text').textContent = b.dataset.say; $('look').classList.toggle('scene', b.dataset.look.startsWith('place-')); $('look').showModal(); }
+  else if (b.dataset.look) { $('look-img').src = art(b.dataset.look); $('look-img').alt = $('look-name').textContent = b.dataset.name; $('look-text').textContent = b.dataset.say; $('look').classList.toggle('scene', b.dataset.look.startsWith('place-')); $('look').classList.toggle('photo', b.dataset.look.startsWith('photos/')); $('look').showModal(); }
 };
 $('credits').onclick = () => $('about').showModal(); $('about').onclick = () => $('about').close();
 $('look').onclick = e => { if (e.target === $('look') || e.target === $('look-close')) $('look').close(); };

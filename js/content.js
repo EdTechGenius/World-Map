@@ -83,7 +83,7 @@ const PAGES = {
   TUN: ['About 12 million', 'Arabic', ['Camel', '1f42a', 'Camels have wide feet for walking on sand.'], ['Couscous', 'couscous', 'Tiny grains served with vegetables and meat.'], ['The Amphitheatre of El Jem', 'A huge stadium built by the Romans.']],
   UGA: ['About 50 million', 'English, Swahili, Luganda and many more', ['Hippo', '1f99b', 'Hippos stay in the water to keep cool.'], ['Rolex', '1f32f', 'Not a watch! It is an egg rolled up in flatbread.'], ['Murchison Falls', 'The River Nile squeezes through a narrow gap and crashes down.']],
   EGY: ['About 115 million', 'Arabic', ['Nile crocodile', '1f40a', 'A huge crocodile that lives in rivers and lakes.'], ['Falafel', '1f9c6', 'In Egypt it is made from beans and is green inside.'], ['The Pyramids of Giza', 'Built more than 4,000 years ago for the kings of Egypt.']],
-  KEN: ['About 56 million', 'Swahili and English', ['Giraffe', '1f992', 'The tallest animal in the world.'], ['Ugali', '1f33d', 'A thick, soft food made from maize flour.'], ['The Maasai Mara', 'A huge grassland where lions, zebras and giraffes live.']],
+  KEN: ['About 56 million', 'Swahili and English', ['Giraffe', '1f992', 'The tallest animal in the world.'], ['Ugali', '1f33d', 'A thick, soft food made from maize flour.'], ['The savanna', 'A huge grassland where lions, zebras and giraffes live.']],
   MDG: ['About 32 million', 'Malagasy and French', ['Chameleon', '1f98e', 'Chameleons can change colour.'], ['Rice', '1f35a', 'Many people here eat rice at every meal.'], ['The Avenue of the Baobabs', 'A road with giant trees that have very fat trunks.']],
   MAR: ['About 38 million', 'Arabic and Tamazight', ['Fennec fox', '1f98a', 'A tiny desert fox with very big ears.'], ['Tagine', '1f372', 'A warm stew cooked slowly in a clay pot.'], ['The Koutoubia Mosque', 'A mosque in Marrakesh with a tall tower.']],
   NGA: ['About 230 million', 'English, Hausa, Yoruba, Igbo and many more', ['Gorilla', '1f98d', 'A few very rare gorillas live in the forests.'], ['Jollof rice', '1f958', 'Rice cooked with tomatoes and spices.'], ['Zuma Rock', 'One giant rock that is as big as a hill.']],
@@ -128,3 +128,15 @@ const RELIEF = {
   dune: [[-5, 25], [3, 27], [11, 24], [19, 26], [22, 19], [28, 27], [-8, 21], [15, 18], [46, 23], [50, 20], [44, 28], [103, 42], [109, 43.5], [125, -24], [131, -21], [128, -28], [20, -24]],
 };
 const SEAS = [['Pacific Ocean', -140, 8], ['Atlantic Ocean', -38, 26], ['Atlantic Ocean', -14, -28], ['Indian Ocean', 78, -20], ['Pacific Ocean', 166, 22], ['Southern Ocean', 60, -59], ['Arctic Ocean', 10, 83]];
+
+// Real photos, used in place of the drawings. Each country lists its pictures in the order they appear;
+// the first is shown large ('tall' puts an upright photo beside the words). The number is the photo's id on
+// Pexels (https://www.pexels.com/photo/ID/), and 0 means no photo has been found yet, so the drawing is used.
+// Files are photos/XXX-place.jpg, photos/XXX-animal.jpg and photos/XXX-food.jpg.
+const PHOTOS = {
+  CYP: { animal: 33449890, place: 0, food: 40607633 },
+  FRA: { tall: true, place: 31976912, food: 26781874, animal: 7541189 },
+  KEN: { place: 13983136, animal: 3529692, food: 0 },
+  JPN: { animal: 347137, place: 35600154, food: 2323398 },
+  BRA: { place: 23732393, animal: 2540644, food: 9494742 },
+};
