@@ -409,7 +409,10 @@ const guess = (x, y) => {
   const q = quest; if (q.done) return; const h = hit(x, y), goal = homeOf(q.id);
   if (q.kind === 'countries') {
     const p = byId[q.id], r = Math.hypot(...scr(...p.at).map((v, i) => v - [x, y][i])), close = r < 34 && (!h || h.p === p || span(p) * W / cam.w < 60); // a small country does not need a perfect aim
-    if (close || (h && h.p === p)) return found(true); if (!h || !h.p.name || (!PAGES[h.p.id] && span(h.p) * W / cam.w < 14)) return; q.miss = [h.p.name, ...unscr(x, y)];
+    if (close || (h && h.p === p)) return found(true); if (!h || !h.p.name) return;
+    // a finger that lands on a tiny neighbour, such as Liechtenstein, while touching the right country is right
+    if (span(h.p) * W / cam.w < 14) for (let i = 0; i < 8; i++) if (hit(x + 14 * Math.cos(i * Math.PI / 4), y + 14 * Math.sin(i * Math.PI / 4))?.p === p) return found(true);
+    q.miss = [h.p.name, ...unscr(x, y)];
   } else { if (!h) return; if (h.c === goal) return found(true); q.miss = [CONTINENTS[h.c].name, ...unscr(x, y)]; }
   q.wrong++; dirty = true; hush(); const more = q.kind === 'countries' ? the(byId[q.id].name) : q.kind === 'animals' ? 'their home' : CONTINENTS[q.id].name;
   say(`That’s ${the(q.miss[0])}.`, q.wrong > 1 ? `Look inside the red ring to find ${more}.` : `Good try! Keep looking for ${more}.`);
