@@ -6,6 +6,7 @@ An illustrated world map for lower primary (years 1–3), made for smart boards 
 - Tap a continent to fly there and see its countries.
 - Tap a country to see a famous place, an animal, a food, how many people live there and the language.
 - Tap any picture to make it fill the screen. **Read to me** reads the page aloud.
+- **Can you find…?** is a game for the whole class: five continents, countries or animals to find. The animals are in `HOMES` in `js/content.js`; each comes from one continent only.
 - Every page has its own link, for example `#africa` or `#cyprus`.
 
 ## Changing the words

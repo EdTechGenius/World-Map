@@ -18,6 +18,7 @@ const WORLD = [-106000, -57500, 104000, 57000];
 const VIEWS = { af: box(-19, -36, 53, 38), eu: box(-13, 33.5, 45, 71), as: box(36, -10, 142, 62), na: [-90000, -57000, -17000, -5000], sa: box(-83, -56, -34, 13), oc: box(112, -48, 182, 3), an: [-80000, 41000, 76000, 57500] };
 
 let places = [], byId = {}, units = [], ready = false;
+let quest = null;                             // the game, while it is being played
 let mode = '', cont = '', here = '';          // what is lit, which continent, which country
 let cam = { x: 0, y: 0, w: 220000 }, flight = null, dirty = true, W = 1, H = 1, dpr = 1;
 const land = $('land'), life = $('life'), g = land.getContext('2d'), a = life.getContext('2d');
@@ -33,9 +34,10 @@ const roomy = () => innerWidth > 900;
 const frame = (b, pad = .1) => {     // centre a box in the part of the map the card leaves free
   const open = !$('card').hidden, cr = $('card').getBoundingClientRect(), mr = $('map').getBoundingClientRect();
   const right = open && roomy() ? mr.right - cr.left + 14 : 0, bottom = open && !roomy() ? mr.bottom - cr.top + 10 : open ? 66 : 0; // clear of the page, or of the zoom buttons
-  const fw = W - right - 40, fh = H - bottom - 40, bw = (b[2] - b[0]) * (1 + pad * 2), bh = (b[3] - b[1]) * (1 + pad * 2);
+  const above = quest ? $('quest').offsetHeight + 26 : 0, below = quest ? 66 : bottom;
+  const fw = W - right - 40, fh = H - below - above - 40, bw = (b[2] - b[0]) * (1 + pad * 2), bh = (b[3] - b[1]) * (1 + pad * 2);
   const k = Math.min(fw / bw, fh / bh);
-  return { x: (b[0] + b[2]) / 2 + right / 2 / k, y: (b[1] + b[3]) / 2 + bottom / 2 / k, w: W / k };
+  return { x: (b[0] + b[2]) / 2 + right / 2 / k, y: (b[1] + b[3]) / 2 + (below - above) / 2 / k, w: W / k };
 };
 const fly = to => {
   const from = { ...cam };
@@ -151,6 +153,7 @@ const drawLife = t => {
     for (let i = 0; i < 8; i++) { const q = i % 2 ? .55 : 1; a.save(); a.rotate(i * Math.PI / 4); for (const [sd, f] of [[-1, '#fff8e8'], [1, i ? INK : '#b83a2e']]) { a.beginPath(); a.moveTo(0, 0); a.lineTo(sd * rr * .15, -rr * .24); a.lineTo(0, -rr * q); a.closePath(); a.fillStyle = f; a.fill(); a.stroke(); } a.restore(); }
     text('N', 0, -rr - 11, 17 * big, { fell: 1 }); a.restore();
   } else whale = null;
+  if (quest) return clues(k, big);
   if (!cont && !here && mode === 'continents') for (const [id, c] of Object.entries(CONTINENTS)) {
     const [x, y] = scr(...c.at), px = Math.max(17, Math.min(44, W / 42)) * (id === 'eu' || id === 'oc' ? .85 : 1), two = c.name.split(' ');
     a.font = `${px}px Fell`; const w = Math.max(...two.map(s => a.measureText(s).width)); taken.push([x - w / 2, y - px * two.length / 2, w, px * two.length]);
@@ -199,7 +202,7 @@ const loop = t => {
   if (was || (!cont && !here && !calm.matches && t - lifeAt > 40)) { lifeAt = t; drawLife(t); }
 };
 const size = () => { const r = $('map').getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1); for (const c of [land, life]) { c.width = W * dpr; c.height = H * dpr; } if (ready) { flight = null; cam = target(); } dirty = true; };
-const target = () => here ? frame(grow(byId[here].box), .2) : cont ? frame(VIEWS[cont], .02) : frame(WORLD, 0);
+const target = () => here ? frame(grow(byId[here].box), quest ? .45 : .2) : cont ? frame(VIEWS[cont], .02) : frame(WORLD, 0);
 const grow = b => { const min = 700, w = Math.max(min, b[2] - b[0]), h = Math.max(min * .7, b[3] - b[1]), x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; return [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; };
 
 /* ---------- going places ---------- */
@@ -278,6 +281,7 @@ const hit = (x, y) => {
 };
 const tap = (x, y) => {
   if (whale && Math.hypot(x - whale[0], y - whale[1]) < whale[2] * .6) { spout = performance.now() + 1600; return; }
+  if (quest) return guess(x, y);
   const h = hit(x, y); if (!h) return; const o = unscr(x, y);
   if (h.c === 'an') return go('an', '', o);
   if (!cont && mode !== 'countries') return go(h.c, '', o);
@@ -300,7 +304,7 @@ const up = e => { if (!fingers.delete(e.pointerId)) return; if (e.type === 'poin
 life.addEventListener('pointerup', up); life.addEventListener('pointercancel', up);
 life.addEventListener('wheel', e => { e.preventDefault(); flight = null; cam = zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), e.offsetX, e.offsetY); clampCam(); $('home').hidden = false; nudged = performance.now(); dirty = true; }, { passive: false });
 $('in').onclick = () => fly(zoom(.55)); $('out').onclick = () => fly(zoom(1.8));
-$('home').onclick = () => go('', ''); $('about-place').onclick = () => page(true);
+$('home').onclick = () => { if (!quest) return go('', ''); $('home').hidden = true; fly(target()); }; $('about-place').onclick = () => page(true);
 $('mode-continents').onclick = () => light('continents'); $('mode-countries').onclick = () => light('countries');
 $('list').onclick = e => { const b = e.target.closest('button'); if (b) b.dataset.c ? go(b.dataset.c, '') : visit(b.dataset.p); };
 let last = '';
@@ -312,10 +316,96 @@ $('card').onclick = e => {
 };
 $('credits').onclick = () => $('about').showModal(); $('about').onclick = () => $('about').close();
 $('look').onclick = e => { if (e.target === $('look') || e.target === $('look-close')) $('look').close(); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('look').open && !$('about').open && cont) here ? go(cont, '') : go('', ''); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && quest && !$('play').open) return stop(); if (e.key === 'Escape' && !quest && !$('play').open && !$('look').open && !$('about').open && cont) here ? go(cont, '') : go('', ''); });
 if (document.fullscreenEnabled) { $('full').hidden = false; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); document.addEventListener('fullscreenchange', () => $('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'); }
 const fromHash = () => { const h = location.hash.slice(1); const c = Object.keys(CONTINENTS).find(i => CONTINENTS[i].slug === h), p = places.find(p => p.name && slug(p.name) === h); return c ? [c, ''] : p ? [p.cont, p.id] : ['', '']; };
-addEventListener('hashchange', () => { if (!ready) return; const [c, i] = fromHash(); if (i !== here || (!i && c !== cont)) go(c, i); });
+addEventListener('hashchange', () => { if (!ready || (quest && !location.hash.slice(1))) return; if (quest) { leave(); here = '?'; } const [c, i] = fromHash(); if (i !== here || (!i && c !== cont)) go(c, i); });
+
+/* ---------- can you find…? ---------- */
+// Five things to find. There is no clock and no losing: a wrong tap says what was tapped, and after two a ring closes in.
+const GAMES = { continents: 'Continents', countries: 'Countries', animals: 'Animals' }, ROUNDS = 5, asked = {};
+const the = n => (/^(United |Netherlands|Philippines|Bahamas|Maldives|Comoros|Seychelles|Gambia|DR Congo|Republic|Central African|Dominican R)|Islands$/.test(n) ? 'the ' : '') + n;
+const cutout = id => { const [x, y, w, h] = cuts[id], s = pics['cut-' + id] ||= (() => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(herd, x, y, w, h, 0, 0, w, h); return c.toDataURL(); })(); return `<img src="${s}" alt="">`; };
+const token = (kind, id) => kind === 'continents' ? shape(id) : kind === 'countries' ? flag(byId[id]) : cutout(id);
+const homeOf = id => quest.kind === 'continents' ? id : byId[id].cont;
+const nameOf = (kind, id) => kind === 'countries' ? byId[id].name : kind === 'animals' ? HOMES[id][0] : CONTINENTS[id].name;
+const pool = kind => {
+  if (kind === 'continents') return Object.keys(CONTINENTS); if (kind === 'animals') return Object.keys(HOMES);
+  // well-known countries that are easily seen and tapped once the map has flown to their continent
+  return ORDER.slice(0, 64).filter(id => { const p = byId[id], v = frame(VIEWS[p.cont], .02), k = W / v.w, x = (p.at[0] - v.x) * k, y = (p.at[1] - v.y) * k;
+    return id !== 'RUS' && Math.abs(x) < W / 2 - 40 && Math.abs(y) < H / 2 - 40 && (id === 'CYP' || Math.min(p.box[2] - p.box[0], p.box[3] - p.box[1]) * k > (W < 700 ? 12 : 22)); });
+};
+const deal = kind => {                     // nothing comes round again until the rest have had a turn, and one continent never fills a game
+  const all = pool(kind), old = asked[kind] ||= []; const l = all.map(id => [old.indexOf(id), Math.random(), id]).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(r => r[2]), out = [], n = {};
+  for (const id of l) { const c = kind === 'continents' ? id : byId[id].cont; if (out.length < ROUNDS && (n[c] || 0) < 2) { n[c] = (n[c] || 0) + 1; out.push(id); } }
+  asked[kind] = old.filter(i => !out.includes(i)).concat(out); return out;
+};
+const choose = () => {
+  hush(); $('play').innerHTML = `<h2>Can you find…?</h2><p>Pick what to look for on the map.</p><div class="games">${Object.entries({ continents: 'af', countries: 'CYP', animals: 'KEN' }).map(([k, id]) => `<button data-game="${k}"><span>${token(k, id)}</span>${GAMES[k]}</button>`).join('')}</div><button data-bye>Back to the map</button>`;
+  $('play').showModal();
+};
+const begin = kind => {
+  if ($('play').open) $('play').close(); go('', ''); quest = { kind, at: -1, got: [] }; mode = kind === 'countries' ? 'countries' : 'continents';
+  document.body.classList.add('playing'); for (const i of ['stop', 'stamps', 'quest']) $(i).hidden = false; for (const i of ['hint', 'about-place']) $(i).hidden = true; $('home').textContent = 'Reset the map';
+  quest.ids = deal(kind); ask();
+};
+const say = (line, more = '', next = '') => {
+  const { kind, id } = quest; speech = `${line} ${more}`;
+  $('quest').innerHTML = `<div class="clue">${kind === 'continents' ? '' : token(kind, id)}</div><div class="words" role="status"><b>${esc(line)}</b>${more ? `<span>${esc(more)}</span>` : ''}</div><div class="do">${'speechSynthesis' in window ? '<button data-read>Read to me</button>' : ''}${next ? `<button data-next class="gold">${next}</button>` : '<button data-show>Show us</button>'}</div>`;
+};
+const stamps = () => { $('stamps').innerHTML = `<h3>${GAMES[quest.kind]}</h3><ol>${quest.ids.map((id, i) => `<li class="${i in quest.got ? quest.got[i] ? 'got' : 'seen' : i === quest.at ? 'now' : ''}">${i in quest.got ? token(quest.kind, id) + `<span>${esc(nameOf(quest.kind, id))}</span>` : `<span>${i + 1}</span>`}</li>`).join('')}</ol>`; };
+const ask = () => {
+  const q = quest; hush(); q.at++; q.id = q.ids[q.at]; q.wrong = 0; q.done = false; q.miss = null; $('stamp').hidden = true; $('home').hidden = true;
+  cont = q.kind === 'countries' ? homeOf(q.id) : ''; here = '';
+  if (q.kind === 'countries') say(`Can you find ${the(byId[q.id].name)}?`, `Look in ${CONTINENTS[cont].name}.`); else if (q.kind === 'animals') say(`Which continent do ${HOMES[q.id][0]} come from?`, 'Tap it on the map.'); else say(`Can you find ${CONTINENTS[q.id].name}?`, 'Tap it on the map.');
+  stamps(); recolour(cont ? CONTINENTS[cont].at : null); fly(target());
+};
+const guess = (x, y) => {
+  const q = quest; if (q.done) return; const h = hit(x, y), goal = homeOf(q.id);
+  if (q.kind === 'countries') {
+    const p = byId[q.id], r = Math.hypot(...scr(...p.at).map((v, i) => v - [x, y][i])), close = r < 26 && (!h || h.p === p || (p.box[2] - p.box[0]) * W / cam.w < 40); // a small country does not need a perfect aim
+    if (close || (h && h.p === p)) return found(true); if (!h || !h.p.name) return; q.miss = [h.p.name, ...unscr(x, y)];
+  } else { if (!h) return; if (h.c === goal) return found(true); q.miss = [CONTINENTS[h.c].name, ...unscr(x, y)]; }
+  q.wrong++; dirty = true; hush(); const more = q.kind === 'countries' ? the(byId[q.id].name) : q.kind === 'animals' ? 'their home' : CONTINENTS[q.id].name;
+  say(`That’s ${the(q.miss[0])}.`, q.wrong > 1 ? `Look inside the red ring to find ${more}.` : `Good try! Keep looking for ${more}.`);
+};
+const found = yes => {
+  const q = quest, c = homeOf(q.id), last = q.at === ROUNDS - 1; hush(); q.done = true; q.miss = null; q.got[q.at] = yes; cont = c; here = q.kind === 'countries' ? q.id : ''; $('home').hidden = true;
+  const next = last ? 'See your stamps' : 'Next one';
+  if (q.kind === 'animals') { const n = HOMES[q.id][0]; say(`${yes ? 'Yes! ' : ''}${n[0].toUpperCase() + n.slice(1)} come from ${CONTINENTS[c].name}.`, HOMES[q.id][1], next); }
+  else say(yes ? `Yes! You found ${the(nameOf(q.kind, q.id))}.` : `Here is ${the(nameOf(q.kind, q.id))}.`, '', next);
+  stamps(); $('stamp').hidden = !yes; recolour(here ? byId[here].at : CONTINENTS[c].at); fly(target()); $('quest').querySelector('[data-next]').focus({ preventScroll: true });
+};
+const finish = () => {
+  const { kind, ids, got } = quest, n = got.filter(Boolean).length; stop();
+  $('play').innerHTML = `<h2>${n === ROUNDS ? 'You found all five!' : n ? `You found ${['', 'one', 'two', 'three', 'four'][n]} out of five!` : 'Now you know five more places!'}</h2><p>Tap one to read about it.</p><div class="haul">${ids.map((id, i) => `<button data-see="${id}" class="${got[i] ? 'got' : ''}"><span>${token(kind, id)}</span>${esc(kind === 'animals' ? PAGES[id][2][0] : nameOf(kind, id))}</button>`).join('')}</div><button data-game="${kind}" class="gold">Play again</button><button data-choose>Pick another game</button><button data-bye>Back to the map</button>`;
+  $('play').showModal();
+};
+const leave = () => { hush(); quest = null; document.body.classList.remove('playing'); for (const i of ['stop', 'stamps', 'quest', 'stamp']) $(i).hidden = true; $('home').textContent = 'Whole world'; dirty = true; };
+const stop = () => { leave(); go('', ''); };
+// What the map shows during a game: no names, until something has been tapped
+const clues = (k, big) => {
+  const q = quest, name = (s, x, y, px) => text(s, Math.max(110, Math.min(W - 110, x)), y, px, { bold: 1, halo: '#fff8e8' });
+  if (cont && !here && !q.done) for (const p of places) if (p.cont === cont && p.name && p.real) { // little countries keep their markers
+    if (Math.max(p.box[2] - p.box[0], p.box[3] - p.box[1]) * k > 15) continue; const [x, y] = scr(...p.at); a.beginPath(); a.arc(x, y, 7 * big, 0, 7); a.fillStyle = css(p.units[0].now); a.fill(); a.lineWidth = 1.8; a.strokeStyle = INK; a.stroke(); targets.push([x, y, 20, p]);
+  }
+  if (q.done) {
+    if (here) { const [x, y] = scr(...byId[here].at); name(byId[here].name, x, y, 38 * big); }
+    else { const [x, y] = scr(...CONTINENTS[cont].at), px = Math.max(34, W / 22); text(CONTINENTS[cont].name, x, y, px, { fell: 1, halo: '#fff8e8' }); if (q.kind === 'animals') { const at = scr(...byId[q.id].at), z = 150 * big; const lift = Math.abs(at[1] - y) < z * .7 && Math.abs(at[0] - x) < z * 1.5 ? (at[1] < y ? y - z * .75 : y + z * .75) : at[1]; beast(q.id, at[0], lift, z); } }
+    return;
+  }
+  if (q.wrong > 1) {
+    const c = homeOf(q.id), b = q.kind === 'countries' ? byId[q.id].box : VIEWS[c], [x0, y0] = scr(b[0], b[1]), [x1, y1] = scr(b[2], b[3]), pad = q.kind === 'countries' ? 46 * big : 8;
+    a.beginPath(); a.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 + pad, (y1 - y0) / 2 + pad, 0, 0, 7); a.lineWidth = 11; a.strokeStyle = '#fff8e8'; a.stroke(); a.lineWidth = 6; a.strokeStyle = '#b83a2e'; a.stroke();
+  }
+  if (q.miss) { const [x, y] = scr(q.miss[1], q.miss[2]); name(q.miss[0], x, y, 26 * big); }
+};
+$('find').onclick = choose; $('stop').onclick = stop;
+$('quest').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('read' in b.dataset) read(); else if ('show' in b.dataset) found(false); else if (quest.at === ROUNDS - 1) finish(); else ask(); };
+$('play').onclick = e => {
+  if (e.target === $('play')) return $('play').close(); const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.game) begin(b.dataset.game); else if ('choose' in b.dataset) { $('play').close(); choose(); } else { $('play').close(); const s = b.dataset.see; if (s) CONTINENTS[s] ? go(s, '') : (mode = 'countries', visit(s)); }
+};
 
 /* ---------- open the atlas ---------- */
 const CENTRES = { af: [19, 13], an: [30, -81], as: [88, 50], eu: [20, 54], na: [-103, 46], oc: [136, -31], sa: [-59, -14] };

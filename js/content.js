@@ -232,3 +232,25 @@ const PHOTOS = {
   PNG: { food: 7456548, animal: 0, place: 0 },
   WSM: { tall: true, animal: 14202508, food: 3986709, place: 0 },
 };
+
+// The "Can you find…?" game. Each animal here comes from one continent only, so there is just one right answer.
+// The first words finish the question "Which continent do … come from?". The sentence is shown when it is found.
+const HOMES = {
+  CYP: ['Cyprus mouflon', 'They live in the mountains of Cyprus.'],
+  CHE: ['Alpine ibex', 'They climb high in the Alps.'],
+  KEN: ['giraffes', 'They eat leaves from the tops of tall trees.'],
+  NAM: ['zebras', 'Every zebra has different stripes.'],
+  EGY: ['Nile crocodiles', 'They live in rivers and lakes.'],
+  MDG: ['panther chameleons', 'They live on the island of Madagascar.'],
+  DZA: ['fennec foxes', 'They live in the hot, sandy Sahara.'],
+  CHN: ['giant pandas', 'They eat bamboo in the forests of China.'],
+  IND: ['tigers', 'Many of them live in India.'],
+  IDN: ['orangutans', 'They live in the rainforest trees.'],
+  JPN: ['snow monkeys', 'They live in Japan.'],
+  KAZ: ['snow leopards', 'They live in cold, high mountains.'],
+  USA: ['bald eagles', 'They live in the United States, Canada and Mexico.'],
+  GTM: ['quetzals', 'They live in misty mountain forests.'],
+  PER: ['llamas', 'They live in the Andes mountains.'],
+  BOL: ['alpacas', 'Their soft wool makes warm clothes.'],
+  AUS: ['kangaroos', 'They hop on their big back legs.'],
+};
