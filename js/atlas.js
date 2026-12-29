@@ -202,10 +202,15 @@ const grow = b => { const min = 700, w = Math.max(min, b[2] - b[0]), h = Math.ma
 /* ---------- going places ---------- */
 const go = (c, id, origin) => {
   hush(); cont = c; here = id; if (!mode && c) mode = id ? 'countries' : 'continents';
-  card(); list(); $('home').hidden = !c; document.body.classList.toggle('has-card', !!c);
+  card(); list(); $('home').hidden = !c; $('about-place').hidden = true; document.body.classList.toggle('has-card', !!c);
   $('hint').hidden = !!c; if (!c) hint();
   recolour(origin || (id ? byId[id].at : c ? CONTINENTS[c].at : null)); fly(target());
   const h = id ? slug(byId[id].name) : c ? CONTINENTS[c].slug : ''; try { if (location.hash.slice(1) !== h) location.hash = h; } catch {}
+};
+// The page can be put away to leave the whole map clear, and brought back. Choosing any place opens it again.
+const page = open => {
+  hush(); $('card').hidden = !open; $('about-place').hidden = open; $('about-place').textContent = `About ${here ? byId[here].name : CONTINENTS[cont].name}`;
+  document.body.classList.toggle('has-card', open); fly(target()); (open ? $('card') : $('about-place')).focus({ preventScroll: true });
 };
 const visit = id => go(byId[id].id === 'RUS' && cont === 'as' ? 'as' : byId[id].cont, id);
 const light = m => { mode = m; if (cont || here) go('', ''); else { recolour(); list(); hint(); } };
@@ -236,7 +241,7 @@ const plate = (kind, name, img, say) => `<button class="plate" data-look="${img}
 let speech = '';
 const card = () => {
   const el = $('card'); if (!cont) { el.hidden = true; return; }
-  const c = CONTINENTS[cont], top = back => `<div class="top"><button data-back>${back}</button>${'speechSynthesis' in window ? '<button data-read>Read to me</button>' : ''}</div>`;
+  const c = CONTINENTS[cont], top = back => `<div class="top"><button data-back>${back}</button>${'speechSynthesis' in window ? '<button data-read>Read to me</button>' : ''}<button data-shut aria-label="Close this page"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>`;
   if (here) {
     const p = byId[here], q = PAGES[here], n = q ? q[0] : people(p.pop), lang = q ? q[1] : and(p.lang) + (p.more ? ' and more' : '');
     const note = NOTES[here] || (p.of ? `Part of: ${p.of}` : `In ${c.name}`);
@@ -292,14 +297,14 @@ const up = e => { if (!fingers.delete(e.pointerId)) return; if (e.type === 'poin
 life.addEventListener('pointerup', up); life.addEventListener('pointercancel', up);
 life.addEventListener('wheel', e => { e.preventDefault(); flight = null; cam = zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), e.offsetX, e.offsetY); clampCam(); $('home').hidden = false; nudged = performance.now(); dirty = true; }, { passive: false });
 $('in').onclick = () => fly(zoom(.55)); $('out').onclick = () => fly(zoom(1.8));
-$('home').onclick = () => go('', '');
+$('home').onclick = () => go('', ''); $('about-place').onclick = () => page(true);
 $('mode-continents').onclick = () => light('continents'); $('mode-countries').onclick = () => light('countries');
 $('list').onclick = e => { const b = e.target.closest('button'); if (b) b.dataset.c ? go(b.dataset.c, '') : visit(b.dataset.p); };
 let last = '';
 $('surprise').onclick = () => { const l = ORDER.filter(i => i !== here && i !== last), id = l[Math.random() * l.length | 0]; last = id; mode = 'countries'; visit(id); };
 $('card').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  if ('back' in b.dataset) here ? go(cont, '') : go('', ''); else if ('read' in b.dataset) read(); else if (b.dataset.p) visit(b.dataset.p);
+  if ('back' in b.dataset) here ? go(cont, '') : go('', ''); else if ('shut' in b.dataset) page(false); else if ('read' in b.dataset) read(); else if (b.dataset.p) visit(b.dataset.p);
   else if (b.dataset.look) { $('look-img').src = art(b.dataset.look); $('look-img').alt = $('look-name').textContent = b.dataset.name; $('look-text').textContent = b.dataset.say; $('look').classList.toggle('scene', b.dataset.look.startsWith('place-')); $('look').classList.toggle('photo', b.dataset.look.startsWith('photos/')); $('look').showModal(); }
 };
 $('credits').onclick = () => $('about').showModal(); $('about').onclick = () => $('about').close();
