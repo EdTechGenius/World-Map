@@ -21,7 +21,7 @@ let places = [], byId = {}, units = [], ready = false;
 let mode = '', cont = '', here = '';          // what is lit, which continent, which country
 let cam = { x: 0, y: 0, w: 220000 }, flight = null, dirty = true, W = 1, H = 1, dpr = 1;
 const land = $('land'), life = $('life'), g = land.getContext('2d'), a = life.getContext('2d');
-const pics = {}, sheet = {}, links = {}; let codes = [];
+const pics = {}, sheet = {}, links = {}, cuts = {}, herd = new Image(); let codes = [];
 const art = name => name.startsWith('photos/') ? name : links[name] ||= URL.createObjectURL(new Blob([sheet[name]], { type: 'image/svg+xml' }));
 const pic = (name, px = 320) => {               // drawings are turned into bitmaps once, so zooming stays smooth
   if (!pics[name]) { const p = pics[name] = {}, im = new Image(); im.onload = () => { for (const n of [320, 160, 80]) { const c = p[n] = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').drawImage(im, 0, 0, n, n); } dirty = true; }; im.src = art(name); }
@@ -122,6 +122,12 @@ const text = (s, x, y, px, o = {}) => {
   if (o.halo) { a.lineWidth = Math.max(4, px / 4.5); a.strokeStyle = o.halo; a.lineJoin = 'round'; a.strokeText(s, x, y); }
   a.fillStyle = o.c || INK; a.fillText(s, x, y);
 };
+// Real animals, cut out of photographs with a paper edge. All of them cover about the same area, so none looks tiny.
+const fit = (id, z) => { const [, , w, h] = cuts[id], f = Math.min(z / Math.sqrt(w * h), z * 1.35 / Math.max(w, h)); return [w * f, h * f]; };
+const beast = (id, x, y, z) => { const [w, h] = fit(id, z); a.drawImage(herd, ...cuts[id], x - w / 2, y - h / 2, w, h); };
+// Beside a big continent name an animal may move over, but it never leaves its own country
+const AROUND = [[0, 0]]; for (const d of [30, 50, 70, 95]) for (let i = 0; i < 12; i++) AROUND.push([d * Math.sin(i * Math.PI / 6), d * Math.cos(i * Math.PI / 6)]);
+const inside = (p, x, y) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); const ok = g.isPointInPath(p.loP, ...unscr(x, y)); g.restore(); return ok; };
 const drawLife = t => {
   const k = W / cam.w; a.setTransform(dpr, 0, 0, dpr, 0, 0); a.clearRect(0, 0, W, H); targets = [];
   const edge = $('card').hidden || !roomy() ? W : $('card').offsetLeft, taken = [], big = Math.max(.8, Math.min(1.5, W / 1250));
@@ -133,8 +139,11 @@ const drawLife = t => {
     a.save(); a.translate(sx, sy + bob); a.rotate(still ? 0 : Math.sin(t / 900) * .05); a.lineWidth = 1.3; a.strokeStyle = INK; a.lineJoin = 'round';
     a.fillStyle = '#fff8e8'; for (const [dx, h] of [[-.45, .95], [.3, 1.2]]) { a.beginPath(); a.moveTo(dx * z, -h * z); a.quadraticCurveTo((dx + .75) * z, -.55 * z, dx * z, -.1 * z); a.closePath(); a.fill(); a.stroke(); }
     a.fillStyle = '#b83a2e'; a.beginPath(); a.moveTo(-z, 0); a.lineTo(z, 0); a.quadraticCurveTo(.8 * z, .5 * z, .4 * z, .5 * z); a.lineTo(-.6 * z, .5 * z); a.closePath(); a.fill(); a.stroke(); a.restore();
-    const w = project(-118, -34), [wx, wy] = scr(...w), ws = 58 * big, wp = pic(t < spout ? '1f433' : '1f40b', ws); whale = [wx, wy, ws];
-    if (wp) { const hop = t < spout ? Math.sin((spout - t) / 1600 * Math.PI) * 26 : still ? 0 : Math.sin(t / 1100) * 2; a.drawImage(wp, wx - ws / 2, wy - ws / 2 - hop, ws, ws); }
+    const w = project(-118, -34), [wx, wy] = scr(...w), ws = 84 * big; whale = [wx, wy, ws];
+    // a whale's tail stands out of the sea, and slaps down under the water when it is tapped
+    const [ww, wh] = fit('WHA', ws), sea = wy + ws * .4, up = t < spout ? Math.sin((spout - t) / 1600 * Math.PI) : 0, low = wh * (.12 + up) + (still ? 0 : Math.sin(t / 1100) * 2);
+    a.save(); a.beginPath(); a.rect(wx - ws, sea - ws * 2, ws * 2, ws * 2); a.clip(); beast('WHA', wx, sea - wh / 2 + low, ws); a.restore();
+    a.lineWidth = 1.6; a.strokeStyle = '#fff8e8'; a.lineCap = 'round'; for (const [n, q] of [[.62, 0], [.4, 5 * big]]) { a.beginPath(); a.ellipse(wx, sea + q, ww * n, 5 * big, 0, .15, Math.PI - .15); a.stroke(); }
     const c = scr(...project(-100, -52)), rr = 34 * big; a.save(); a.translate(c[0], c[1]); a.lineWidth = 1.2; a.strokeStyle = INK;
     for (let i = 0; i < 8; i++) { const q = i % 2 ? .55 : 1; a.save(); a.rotate(i * Math.PI / 4); for (const [sd, f] of [[-1, '#fff8e8'], [1, i ? INK : '#b83a2e']]) { a.beginPath(); a.moveTo(0, 0); a.lineTo(sd * rr * .15, -rr * .24); a.lineTo(0, -rr * q); a.closePath(); a.fillStyle = f; a.fill(); a.stroke(); } a.restore(); }
     text('N', 0, -rr - 11, 17 * big, { fell: 1 }); a.restore();
@@ -151,26 +160,29 @@ const drawLife = t => {
     const px = Math.max(p.box[2] - p.box[0], p.box[3] - p.box[1]) * k; if (px > 15) continue; const [x, y] = scr(...p.at); if (x < 0 || y < 0 || x > W || y > H) continue;
     const r = cont ? 7 * big : 3.5 * big; a.beginPath(); a.arc(x, y, r, 0, 7); a.fillStyle = css(p.units[0].now); a.fill(); a.lineWidth = 1.8; a.strokeStyle = INK; a.stroke(); targets.push([x, y, cont ? 24 : 13, p]);
   }
-  const pages = ORDER.map(id => byId[id]).filter(p => active(p));
+  const pages = (cont || here ? ORDER : STARS).map(id => byId[id]).filter(p => active(p));
+  for (const p of places) p.shown = 0;
   for (const p of pages) {
     const px = Math.max(p.box[2] - p.box[0], p.box[3] - p.box[1]) * k, me = p.id === here; let [x, y] = scr(...p.at);
-    const z = me ? Math.max(70, Math.min(170 * big, px * .34)) : (cont ? Math.max(44, Math.min(88 * big, 34 + px * .16)) : 40 * big * (W < 700 ? .7 : 1)), im = pic(PAGES[p.id][2][1], z);
+    const z = me ? Math.max(70, Math.min(170 * big, px * .34)) : (cont ? Math.max(50, Math.min(104 * big, 40 + px * .19)) : 62 * big * (W < 700 ? .6 : 1));
     const label = zoomed && (cont || px > 110), ls = me ? small * 1.7 : small;
-    a.font = `700 ${ls}px Andika`; const lw = label ? a.measureText(p.name).width + 8 : 0, w = Math.max(z, lw), h = z + (label ? ls * 1.150 : 0);
-    if (me && PHOTOS[p.id]) { text(p.name, x, y, ls * 1.3, { bold: 1, halo: '#fff8e8' }); taken.push([x - lw * .65, y - ls, lw * 1.3, ls * 2]); p.shown = 1; continue; } // the photos show the animal
-    if (me) { taken.push([x - w / 2, y - h / 2, w, h]); }
-    else { let ok = false; for (const [ox, oy] of cont ? [[0, 0], [0, -h * .5], [0, h * .5], [w * .5, 0], [-w * .5, 0]] : [[0, 0]]) if (free(x + ox - w / 2, y + oy - h / 2, w, h)) { x += ox; y += oy; ok = true; break; } if (!ok) { p.shown = 0; continue; } }
-    if (im) a.drawImage(im, x - z / 2, y - h / 2, z, z);
+    a.font = `700 ${ls}px Andika`; const lw = label ? a.measureText(p.name).width + 8 : 0, [zw, zh] = cuts[p.id] ? fit(p.id, z) : [0, 0], w = Math.max(zw, lw), h = zh + (label ? ls * 1.150 : 0);
+    if (me) { text(p.name, x, y, ls * 1.3, { bold: 1, halo: '#fff8e8' }); taken.push([x - lw * .65, y - ls, lw * 1.3, ls * 2]); p.shown = 1; continue; } // the page beside the map shows the animal
+    if (!zw) continue; // no good photo of this animal yet, so only the name is written
+    { let ok = false; for (const [ox, oy] of cont ? [[0, 0], [0, -h * .5], [0, h * .5], [w * .5, 0], [-w * .5, 0]] : mode === 'continents' ? AROUND : [[0, 0]]) if ((cont || !ox && !oy || inside(p, x + ox, y + oy)) && free(x + ox - w / 2, y + oy - h / 2, w, h)) { x += ox; y += oy; ok = true; break; } if (!ok) { p.shown = 0; continue; } }
+    beast(p.id, x, y - h / 2 + zh / 2, z);
     if (label) text(p.name, x, y + h / 2 - ls * .6, ls, { bold: 1, halo: '#fff8e8' });
-    targets.push([x, y, z / 2, p]);
+    targets.push([x, y, Math.max(zw, zh) / 2, p]);
     p.shown = label;
   }
-  if (cont && !here && cont !== 'an') for (const p of places) if (p.cont === cont && p.name && !p.shown) {
+  if (cont && !here && cont !== 'an') for (const p of [...places].sort((p, q) => !!PAGES[q.id] - !!PAGES[p.id])) if (p.cont === cont && p.name && !p.shown) {
     const [x, y] = scr(...p.at), px = (p.box[2] - p.box[0]) * k; a.font = `${small}px Andika`; const w = a.measureText(p.name).width;
     const tiny = Math.max(px, (p.box[3] - p.box[1]) * k) <= 15; if (!p.real || (!tiny && px < w * .55 && !PAGES[p.id])) continue;
     const at = tiny ? [x, y + small * 1.1] : [x, y]; if (free(at[0] - w / 2, at[1] - small * .6, w, small * 1.2)) { text(p.name, ...at, small, { halo: '#fff8e8cc' }); }
   }
 };
+// The animals on the map of the whole world
+const STARS = ['CYP', 'USA', 'BRA', 'CHN', 'AUS', 'EGY', 'IND', 'CAN', 'KEN', 'RUS', 'GRL', 'ZAF', 'MDG', 'MEX', 'PER', 'ISL', 'ESP', 'SAU', 'JPN', 'IDN', 'SEN', 'FIN'];
 // Which animals win when there is not room for all of them
 const ORDER = ['CYP', 'USA', 'BRA', 'CHN', 'AUS', 'EGY', 'IND', 'CAN', 'TZA', 'RUS', 'GRL', 'ARG', 'MDG', 'NOR', 'ESP', 'GRC', 'JPN', 'SAU', 'IDN', 'NZL', 'MEX', 'ZAF', 'PER', 'GBR', 'ITA', 'FRA', 'DEU', 'KEN', 'NGA', 'MAR', 'THA', 'TUR', 'VNM', 'NLD', 'CRI', 'ECU', 'CHL', 'FJI', 'ISL', 'FIN', 'UKR', 'POL', 'COL', 'NAM', 'ETH', 'MNG', 'PNG', 'SWE', 'IRL', 'PRT', 'ROU', 'BGR', 'AUT', 'CHE', 'DNK', 'BEL', 'LBN', 'JOR', 'ARE', 'PHL', 'LKA', 'KOR', 'NPL', 'TUN', 'GHA', 'UGA', 'CUB', 'JAM', 'BOL', 'WSM', 'KAZ', 'DZA', 'COD', 'VEN', 'IRN', 'PAK', 'SYR', 'CMR', 'SEN', 'ZWE', 'GTM', 'URY', 'MYS', 'BGD', 'VUT', 'GEO', 'ARM', 'KHM', 'HUN', 'SRB', 'LTU', 'CZE', 'HRV', 'EST', 'ALB', 'MLT', 'SVN', 'PAN', 'ISR', 'PSE'];
 
@@ -302,7 +314,7 @@ const CENTRES = { af: [19, 13], an: [30, -81], as: [88, 50], eu: [20, 54], na: [
 for (const c in CENTRES) CONTINENTS[c].at = project(...CENTRES[c]);
 RELIEFS = Object.entries(RELIEF).flatMap(([k, l]) => l.map(([x, y]) => [k, ...project(x, y)])).sort((p, q) => p[2] - q[2]);
 SEANAMES = SEAS.map(([s, x, y]) => [s, ...project(x, y)]);
-Promise.all([fetch('data/map.json').then(r => { if (!r.ok) throw 0; return r.json(); }), fetch('data/pictures.json').then(r => r.json()).then(o => Object.assign(sheet, o)), document.fonts.load('20px Fell'), document.fonts.load('italic 20px Fell'), document.fonts.load('700 20px Andika'), document.fonts.load('20px Andika')]).then(([rows]) => {
+Promise.all([fetch('data/map.json').then(r => { if (!r.ok) throw 0; return r.json(); }), fetch('data/pictures.json').then(r => r.json()).then(o => Object.assign(sheet, o)), fetch('data/animals.json').then(r => r.json()).then(o => Object.assign(cuts, o)), new Promise((ok, no) => { herd.onload = ok; herd.onerror = no; herd.src = 'data/animals.webp'; }), document.fonts.load('20px Fell'), document.fonts.load('italic 20px Fell'), document.fonts.load('700 20px Andika'), document.fonts.load('20px Andika')]).then(([rows]) => {
   const tone = (t, f) => t.map((v, i) => v + ([255, 244, 218][i] - v) * f);
   for (const p of rows) {
     p.hiP = new Path2D(p.hi); p.loP = new Path2D(p.lo); byId[p.id] = p; const tint = rgb(TINTS[p.tint]);
