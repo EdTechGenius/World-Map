@@ -32,9 +32,8 @@ const pic = (name, px = 320) => {               // drawings are turned into bitm
 
 /* ---------- camera ---------- */
 const roomy = () => innerWidth > 900;
-const frame = (b, pad = .1) => {     // centre a box in the part of the map the card leaves free
-  const open = !$('card').hidden, cr = $('card').getBoundingClientRect(), mr = $('map').getBoundingClientRect();
-  const right = open && roomy() ? mr.right - cr.left + 14 : 0, bottom = open && !roomy() ? mr.bottom - cr.top + 10 : open ? 66 : 0; // clear of the page, or of the zoom buttons
+const frame = (b, pad = .1, open = !$('card').hidden) => {     // centre a box in the part of the map the card leaves free
+  const right = open && roomy() ? Math.max(340, Math.min(520, W * .31)) + 40 : 0, bottom = open ? roomy() ? 66 : H * .54 + 28 : 0; // clear of the page (its size is set in atlas.css), and of the zoom buttons
   const above = quest ? $('quest').offsetHeight + 26 : 0, below = quest ? 66 : bottom;
   const fw = W - right - 40, fh = H - below - above - 40, bw = (b[2] - b[0]) * (1 + pad * 2), bh = (b[3] - b[1]) * (1 + pad * 2);
   const k = Math.min(fw / bw, fh / bh);
@@ -51,57 +50,92 @@ const fly = to => {
     const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1); S = (r1 - r0) / rho;
     at = s => { const c = Math.cosh(r0), u = w0 / (r2 * d) * (c * Math.tanh(rho * s + r0) - Math.sinh(r0)); return { x: from.x + u * dx, y: from.y + u * dy, w: w0 * c / Math.cosh(rho * s + r0) }; };
   }
-  glide({ at, S, to, ms: Math.min(2400, 520 + Math.abs(S) * 620) });
+  glide({ at, S, to, ms: Math.min(1900, 520 + Math.abs(S) * 480) });
 };
 const scr = (x, y) => { const k = W / cam.w; return [(x - cam.x) * k + W / 2, (y - cam.y) * k + H / 2]; };
 const unscr = (x, y) => { const k = W / cam.w; return [(x - W / 2) / k + cam.x, (y - H / 2) / k + cam.y]; };
 
 /* ---------- gliding ----------
-   Nothing is redrawn while the map moves. The place it is going to is drawn once, then the screen's own graphics chip
-   slides and scales the finished pictures. This keeps the zoom smooth on slow smart boards. */
-let stale = false, nudged = 0, globeTimer = 0;
-const ease = f => f < .5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
+   Slow smart boards can only do one thing at a time, so nothing else happens while the map moves. First the picture of
+   the place it is going to is made ready (the world and the continents come ready-made from data/plates). Then the screen's
+   graphics chip slides and scales finished pictures. Only when the map has landed does the page unfold. */
+let stale = false, nudged = 0, rest = 0;
+const ease = f => .5 - Math.cos(Math.PI * f) / 2;
 const shift = (v, c) => { const k = W / c.w; return `translate(${((v.x - c.x) * k).toFixed(2)}px,${((v.y - c.y) * k).toFixed(2)}px) scale(${(v.w / c.w).toFixed(5)})`; };
-const sheets = () => [globe, front, life].filter(e => e.view);
-const calmDown = () => { back.classList.remove('soft'); front.classList.remove('soft'); for (const e of [globe, front, back, life]) { e.getAnimations().forEach(x => x.cancel()); e.style.transform = ''; } };
+const calmDown = () => { for (const e of [globe, front, back, life]) { e.getAnimations().forEach(x => x.cancel()); e.style.transform = ''; } };
+const scene = () => ({ here, cont, mode });
+// Ready-made pictures of the whole world and of every continent, from tools/build-plates.mjs
+const plates = {}, plateOf = (q, v) => {
+  const p = q.here ? null : plates[q.cont || 'world' + (q.mode && '-' + q.mode)]; if (!p) return null; const h = v.w * H / W, [x0, y0, x1, y1] = p.box;
+  return !q.cont || (v.x - v.w / 2 >= x0 && v.x + v.w / 2 <= x1 && v.y - h / 2 >= y0 && v.y + h / 2 <= y1) ? p : null; // round the world there is only sea
+};
+const usePlate = (canvas, p, v) => {
+  const c = canvas.getContext('2d'), k = W * dpr / v.w, [x0, y0, x1, y1] = p.box; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = SEA; c.fillRect(0, 0, canvas.width, canvas.height); c.imageSmoothingQuality = 'medium';
+  c.drawImage(p.img, (x0 - v.x) * k + canvas.width / 2, (y0 - v.y) * k + canvas.height / 2, (x1 - x0) * k, (y1 - y0) * k); feather(c, canvas.width, canvas.height); canvas.view = { ...v };
+  canvas.soft = k * (x1 - x0) / p.img.naturalWidth; // how far the picture had to be stretched
+};
+const dress = () => { const p = plates['world' + (mode && '-' + mode)]; if (p && p.img.complete && globe.from !== p) { usePlate(globe, p, frame(WORLD, 0, false)); globe.from = p; } }; // the whole world lies underneath
+let job = null;
+const chore = () => {                       // while nobody is touching the map: redraw a stretched picture sharply, one small slice at a time
+  if (retier) { retier = false; return size(); }
+  if (calm.matches || !front.soft || (front.soft < 1.35 && front.soft > .6)) return; job ||= painting(back, cam, scene(), 20000); if (!job()) return;
+  job = null; const f = { fade: back.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, fill: 'both' }) }; back.style.zIndex = 2; front.style.zIndex = 1; sharp = f; f.fade.onfinish = () => { if (sharp !== f) return; sharp = null; [front, back] = [back, front]; tidy(); };
+};
+let sharp = null; const tidy = () => { front.style.zIndex = 1; front.style.opacity = 1; back.style.zIndex = 0; back.style.opacity = 0; back.getAnimations().forEach(x => x.cancel()); front.getAnimations().forEach(x => x.cancel()); };
+const drop = () => { job = null; if (sharp) { sharp = null; tidy(); } };
 const glide = f => {
-  const n = 60, path = Array.from({ length: n + 1 }, (_, i) => i === n ? f.to : f.at(ease(i / n) * f.S)), run = e => e.animate(path.map(c => ({ transform: shift(e.view, c) })), { duration: f.ms, fill: 'both' });
-  const v = front.view, reach = OVER * .49, within = path.every(c => Math.abs(c.x - v.x) + c.w / 2 < v.w * reach && Math.abs(c.y - v.y) + c.w / 2 * H / W < v.w * reach * H / W); // then nothing underneath can show
-  flight = f; f.t0 = performance.now(); globe.style.visibility = globe.view && !within ? 'visible' : 'hidden';
-  const lead = sheets().map(run)[0] || null; life.animate([{ opacity: getComputedStyle(life).opacity }, { opacity: 0 }], { duration: 180, fill: 'both' });
-  // the destination is drawn a slice at a time, so the graphics chip is never kept waiting
-  f.done = lead; back.classList.add('soft'); if (!within) front.classList.add('soft'); let step;
+  drop();
+  flight = f; f.asked = performance.now(); f.gaps = []; const q = scene(), made = plateOf(q, f.to); let step;
+  life.animate([{ opacity: getComputedStyle(life).opacity }, { opacity: 0 }], { duration: 160, fill: 'both' });
+  const ready = () => { f.ready = true; if (f.done) join(); else requestAnimationFrame(() => requestAnimationFrame(start)); };
   const draw = () => {
-    if (flight !== f) return; step ||= painting(back, f.to); if (!step()) return requestAnimationFrame(draw);
-    back.style.zIndex = 2; front.style.zIndex = 1; const at = lead ? lead.currentTime || 0 : 0; run(back).currentTime = at;
-    const wait = f.to.w < front.view.w * .5 ? Math.max(0, f.ms * .22 - at) : 0; f.fade = back.animate([{ opacity: 0 }, { opacity: 1 }], { delay: wait, duration: Math.max(260, Math.min(620, f.ms * .4)), fill: 'both', easing: 'ease-in-out' });
+    if (flight !== f) return; const t = performance.now(); step ||= painting(back, f.to, q);
+    do if (step()) return ready(); while (!f.done && performance.now() - t < 10);
+    if (!f.done && t - f.asked > 260) start(); requestAnimationFrame(draw);
   };
-  requestAnimationFrame(() => requestAnimationFrame(draw));
+  let path, run;
+  const join = () => {
+    back.style.zIndex = 2; front.style.zIndex = 1; const at = f.done.currentTime || 0; run(back).currentTime = at;
+    const wait = f.to.w < front.view.w * .5 ? Math.max(0, f.ms * .2 - at) : 0; f.fade = back.animate([{ opacity: 0 }, { opacity: 1 }], { delay: wait, duration: Math.max(240, Math.min(620, f.ms * .4)), fill: 'both', easing: 'ease-in-out' });
+  };
+  const start = () => {
+    if (flight !== f || f.done) return; const n = 60; path = Array.from({ length: n + 1 }, (_, i) => i === n ? f.to : f.at(ease(i / n) * f.S)); run = e => e.animate(path.map(c => ({ transform: shift(e.view, c) })), { duration: f.ms, fill: 'both' });
+    const v = front.view, reach = OVER * .42, within = path.every(c => Math.abs(c.x - v.x) + c.w / 2 < v.w * reach && Math.abs(c.y - v.y) + c.w / 2 * H / W < v.w * reach * H / W); // then nothing underneath can show
+    if (!within) dress(); globe.style.visibility = globe.view && !within ? 'visible' : 'hidden'; if (globe.view && !within) run(globe);
+    f.done = run(front); f.clean = f.ready; if (f.ready) join();
+  };
+  if (!made) return requestAnimationFrame(draw);
+  Promise.race([made.img.decode().then(() => true, () => false), new Promise(ok => setTimeout(ok, 700))]).then(ok => { if (flight !== f) return; if (ok) { usePlate(back, made, f.to); ready(); } else draw(); });
 };
 // The flight is over (or something new has been tapped): keep whichever picture is on show
 const land = done => {
   const f = flight; if (!f) return; flight = null;
   if (done || (f.fade && getComputedStyle(back).opacity > .5)) [front, back] = [back, front];
   calmDown(); front.style.zIndex = 1; front.style.opacity = 1; back.style.zIndex = 0; back.style.opacity = 0;
-  if (!done) { life.view = null; a.clearRect(0, 0, W, H); follow(); }
+  if (done) clock(f); else { life.view = null; a.clearRect(0, 0, W, H); follow(); }
 };
-const follow = () => { globe.style.visibility = globe.view ? 'visible' : 'hidden'; for (const e of sheets()) e.style.transform = shift(e.view, cam); };
+const follow = () => { dress(); globe.style.visibility = globe.view ? 'visible' : 'hidden'; for (const e of [globe, front, life]) if (e.view) e.style.transform = shift(e.view, cam); };
 // Draw everything sharply where the camera now stands
 const settle = () => {
-  if (flight) land(); nudged = 0; stale = false; calmDown(); paintTo(front, cam); front.style.opacity = 1; front.style.zIndex = 1; back.style.opacity = 0; showLife();
+  drop(); if (flight) land(); nudged = 0; stale = false; calmDown(); { const p = plateOf(scene(), cam); if (p && p.img.complete && p.img.naturalWidth && !calm.matches) usePlate(front, p, cam); else paintTo(front, cam); } front.style.opacity = 1; front.style.zIndex = 1; back.style.opacity = 0; showLife();
 };
 const showLife = () => {
-  globe.style.visibility = 'hidden'; life.view = { ...cam }; dirty = false; drawLife(performance.now()); if (!calm.matches) life.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
-  clearTimeout(globeTimer); globeTimer = setTimeout(() => { if (!flight && !nudged) paintGlobe(); }, 700);
+  globe.style.visibility = 'hidden'; life.view = { ...cam }; dirty = false; rest = performance.now(); drawLife(rest); if (!calm.matches) life.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); unfold();
+};
+// The atlas times its own zooms. If this screen cannot keep up twice running, it uses lighter pictures from then on.
+let tier = 0, strikes = 0, retier = false, pace = 0; try { tier = Math.min(2, +localStorage.getItem('atlas-tier') || 0); } catch {}
+const clock = f => {
+  if (!f.clean || f.gaps.length < 5) return; pace = 1000 * f.gaps.length / f.gaps.reduce((x, y) => x + y, 0);
+  strikes = pace < 30 ? strikes + 1 : 0; if (strikes > 1 && tier < 2) { tier++; strikes = 0; retier = true; try { localStorage.setItem('atlas-tier', tier); } catch {} }
 };
 
 /* ---------- colour ---------- */
-const wanted = u => {
+const wanted = (u, { here, cont, mode } = scene()) => {
   if (here) return u.p.id === here ? u.tint : u.cont === cont || u.p.cont === cont ? u.pale : FADED;
   if (cont) return u.cont !== cont ? FADED : cont === 'an' ? u.lit : u.tint;
   return mode === 'continents' ? u.lit : mode === 'countries' ? u.tint : PAPER;
 };
-const recolour = () => { for (const u of units) u.now = wanted(u); stale = true; };
+const recolour = () => { stale = true; };
 
 /* ---------- drawing the land ---------- */
 const relief = {
@@ -113,43 +147,45 @@ const relief = {
 let RELIEFS = [], SEANAMES = [];
 // Each picture is a little larger than the map, so that its soft edges stay out of sight once the flight has landed
 const OVER = 1.2;
-const painting = (canvas, view) => {        // draws one slice each time it is called, and returns true when the picture is finished
-  const v = { x: view.x, y: view.y, w: view.w * OVER }, job = drawLand(true); canvas.view = null;
-  return () => { const keep = [cam, W, H]; cam = v; W *= OVER; H *= OVER; g = canvas.getContext('2d'); const { done } = job.next(); [cam, W, H] = keep; if (done) canvas.view = { ...view }; return done; };
+const painting = (canvas, view, q = scene(), slice = 60000) => {        // draws one slice each time it is called, and returns true when the picture is finished
+  const v = { x: view.x, y: view.y, w: view.w * OVER }, art = drawLand(q, slice); canvas.view = null; canvas.soft = 0;
+  return () => { const keep = [cam, W, H]; cam = v; W *= OVER; H *= OVER; g = canvas.getContext('2d'); const { done } = art.next(); [cam, W, H] = keep; if (done) canvas.view = { ...view }; return done; };
 };
 const paintTo = (canvas, view) => { const step = painting(canvas, view); while (!step()); };
-// A light picture of the whole world lies underneath, for the edges when the map is dragged or flies a long way
-const paintGlobe = () => {
-  const keep = [cam, dpr]; cam = { x: 0, y: 0, w: Math.max(225000, 122000 * W / H) }; dpr = Math.min(1.5, 2048 / W); globe.width = W * dpr; globe.height = H * dpr; g = globe.getContext('2d'); for (const _ of drawLand(false)); globe.view = cam; [cam, dpr] = keep;
+const feather = (g, W, H) => {
+  const X = W * .08, Y = H * .08; g.globalCompositeOperation = 'destination-out';
+  for (const [x0, y0, x1, y1, ...at] of [[0, 0, X, 0, 0, 0, X, H], [W, 0, W - X, 0, W - X, 0, X, H], [0, 0, 0, Y, 0, 0, W, Y], [0, H, 0, H - Y, 0, H - Y, W, Y]]) { const f = g.createLinearGradient(x0, y0, x1, y1); f.addColorStop(0, '#000'); f.addColorStop(1, '#0000'); g.fillStyle = f; g.fillRect(...at); }
+  g.globalCompositeOperation = 'source-over';
 };
-const drawLand = function* (fine) {
-  let work = 0; const tired = p => (work += p.hi.length) > 60000 && !(work = 0);
-  const k = W / cam.w, close = fine && k > .021;
+const drawLand = function* (q, slice) {
+  let work = 0; const tired = p => (work += close ? p.hi.length : p.lo.length * 2) > slice && !(work = 0), tone = u => wanted(u, q);
+  const k = W / cam.w, close = k > .021;
   const L = cam.x - W / 2 / k, R = cam.x + W / 2 / k, T = cam.y - H / 2 / k, B = cam.y + H / 2 / k, m = 30 / k;
   const seen = places.filter(p => p.full[0] < R + m && p.full[2] > L - m && p.full[1] < B + m && p.full[3] > T - m);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = SEA; g.fillRect(0, 0, W, H);
   const M = () => g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - cam.x * k), dpr * (H / 2 - cam.y * k));
   M(); g.lineJoin = 'round';
-  for (const [w, c] of [[30, '#88cbcb'], [18, '#9dd6d3'], [8, '#bfe6df']]) { if (!fine && w !== 8) continue; g.lineWidth = w / k; g.strokeStyle = c; for (const p of seen) { g.stroke(k > (w > 8 ? .06 : .021) && fine ? p.hiP : p.loP); if (close && tired(p)) yield; } }
-  const lift = here && byId[here];
+  for (const [w, c] of [[30, '#88cbcb'], [18, '#9dd6d3'], [8, '#bfe6df']]) { g.lineWidth = w / k; g.strokeStyle = c; for (const p of seen) { g.stroke(k > (w > 8 ? .06 : .021) ? p.hiP : p.loP); if (tired(p)) yield; } }
+  const lift = q.here && byId[q.here];
   const paint = (p, up) => {
     const near = close || up, path = near ? p.hiP : p.loP;   // the chosen country always gets its best coastline
     // Around the chosen country: one clean ink line, with inlets too narrow to see filled in, like a puzzle piece
     if (up) { g.lineWidth = 9 / k; g.strokeStyle = INK; g.stroke(path); }
-    for (const u of p.units) { const part = u.whole ? path : near ? u.hiP : u.loP; g.fillStyle = css(u.now); if (up) { g.lineWidth = 4.5 / k; g.strokeStyle = g.fillStyle; g.stroke(part); } g.fill(part); }
+    for (const u of p.units) { const part = u.whole ? path : near ? u.hiP : u.loP; g.fillStyle = css(tone(u)); if (up) { g.lineWidth = 4.5 / k; g.strokeStyle = g.fillStyle; g.stroke(part); } g.fill(part); }
     g.fillStyle = grain; g.fill(path);
-    if (fine && (close || (p.full[2] - p.full[0]) * k > 60)) {   // darker wash just inside the border, as if tinted by hand
-      g.save(); g.clip(path); g.lineWidth = (up ? 26 : 13) / k; g.strokeStyle = css(p.units[0].now.map(v => v * .8), .38); g.stroke(path); g.restore();
+    if (close || (p.full[2] - p.full[0]) * k > 60) {   // darker wash just inside the border, as if tinted by hand
+      g.save(); g.clip(path); g.lineWidth = (up ? 26 : 13) / k; g.strokeStyle = css(tone(p.units[0]).map(v => v * .8), .38); g.stroke(path); g.restore();
     }
-    if (up) { g.lineWidth = .9 / k; g.strokeStyle = css(p.units[0].now.map(v => v * .62), .55); } else { g.lineWidth = (close ? 1.3 : .8) / k; g.strokeStyle = INK; }
+    if (up) { g.lineWidth = .9 / k; g.strokeStyle = css(tone(p.units[0]).map(v => v * .62), .55); } else { g.lineWidth = (close ? 1.3 : .8) / k; g.strokeStyle = INK; }
     g.stroke(path);
   };
-  for (const p of seen) if (p !== lift) { paint(p); if (close && tired(p)) yield; }
+  for (const p of seen) if (p !== lift) { paint(p); if (tired(p)) yield; }
   if (lift) { g.save(); g.shadowColor = '#17424d99'; g.shadowBlur = 18 * dpr; g.shadowOffsetY = 9 * dpr; g.fillStyle = '#fff'; g.fill(lift.hiP); g.restore(); paint(lift, true); }
   const s = Math.max(6, Math.min(26, 900 * k)) * (W < 700 ? .75 : 1);
   g.strokeStyle = INK; g.lineCap = 'round'; g.globalAlpha = lift ? .55 : .9;
   for (const [kind, x, y] of RELIEFS) { const [sx, sy] = scr(x, y); if (sx < -30 || sy < -30 || sx > W + 30 || sy > H + 30) continue; g.setTransform(dpr, 0, 0, dpr, dpr * sx, dpr * sy); g.lineWidth = Math.max(.7, s / 14); relief[kind](g, s); }
-  g.globalAlpha = 1;
+  // the edges fade away, so that no square shows while the map moves; they lie outside the screen once it has landed
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; if (!q.plain) feather(g, W, H);
 };
 let grain; // soft watercolour mottling on the land
 { const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
@@ -200,7 +236,7 @@ const drawLife = t => {
   // little countries get a round marker so that they can be seen and tapped
   if (zoomed && !here) for (const p of places) if (p.name && p.cont !== 'an' && (cont ? p.cont === cont : p.real) && p.id !== here) {
     const px = Math.max(p.box[2] - p.box[0], p.box[3] - p.box[1]) * k; if (px > 15) continue; const [x, y] = scr(...p.at); if (x < 0 || y < 0 || x > W || y > H) continue;
-    const r = cont ? 7 * big : 3.5 * big; a.beginPath(); a.arc(x, y, r, 0, 7); a.fillStyle = css(p.units[0].now); a.fill(); a.lineWidth = 1.8; a.strokeStyle = INK; a.stroke(); targets.push([x, y, cont ? 24 : 13, p, r + 3]);
+    const r = cont ? 7 * big : 3.5 * big; a.beginPath(); a.arc(x, y, r, 0, 7); a.fillStyle = css(wanted(p.units[0])); a.fill(); a.lineWidth = 1.8; a.strokeStyle = INK; a.stroke(); targets.push([x, y, cont ? 24 : 13, p, r + 3]);
   }
   const pages = (cont || here ? ORDER : STARS).map(id => byId[id]).filter(p => active(p));
   for (const p of places) p.shown = 0;
@@ -229,17 +265,19 @@ const STARS = ['CYP', 'USA', 'BRA', 'CHN', 'AUS', 'EGY', 'IND', 'CAN', 'KEN', 'R
 const ORDER = ['CYP', 'USA', 'BRA', 'CHN', 'AUS', 'EGY', 'IND', 'CAN', 'TZA', 'RUS', 'GRL', 'ARG', 'MDG', 'NOR', 'ESP', 'GRC', 'JPN', 'SAU', 'IDN', 'NZL', 'MEX', 'ZAF', 'PER', 'GBR', 'ITA', 'FRA', 'DEU', 'KEN', 'NGA', 'MAR', 'THA', 'TUR', 'VNM', 'NLD', 'CRI', 'ECU', 'CHL', 'FJI', 'ISL', 'FIN', 'UKR', 'POL', 'COL', 'NAM', 'ETH', 'MNG', 'PNG', 'SWE', 'IRL', 'PRT', 'ROU', 'BGR', 'AUT', 'CHE', 'DNK', 'BEL', 'LBN', 'JOR', 'ARE', 'PHL', 'LKA', 'KOR', 'NPL', 'TUN', 'GHA', 'UGA', 'CUB', 'JAM', 'BOL', 'WSM', 'KAZ', 'DZA', 'COD', 'VEN', 'IRN', 'PAK', 'SYR', 'CMR', 'SEN', 'ZWE', 'GTM', 'URY', 'MYS', 'BGD', 'VUT', 'GEO', 'ARM', 'KHM', 'HUN', 'SRB', 'LTU', 'CZE', 'HRV', 'EST', 'ALB', 'MLT', 'SVN', 'PAN', 'ISR', 'PSE'];
 
 /* ---------- the frame loop ---------- */
-let lifeAt = 0;
+let lifeAt = 0, lastT = 0, choreAt = 0, choreFor = 0;
 const loop = t => {
   requestAnimationFrame(loop); if (!ready) return;
+  const gap = t - lastT; lastT = t;
   if (flight) {
-    const f = flight, q = Math.min(1, (f.done ? f.done.currentTime ?? 0 : t - f.t0) / f.ms); cam = q >= 1 ? f.to : f.at(Math.max(0, ease(q)) * f.S);
+    const f = flight; if (!f.done) return; const q = Math.min(1, (f.done.currentTime ?? 0) / f.ms); cam = q >= 1 ? f.to : f.at(ease(q) * f.S); if (q > 0 && q < 1) f.gaps.push(gap);
     if (q >= 1 && f.fade && (f.fade.playState === 'finished' || f.fade.currentTime >= f.fade.effect.getComputedTiming().endTime)) { land(true); showLife(); }
   } else if (nudged) { if (dirty) { dirty = false; follow(); } if (!fingers.size && t - nudged > 180) settle(); }
   else if (stale) fly({ ...cam });
-  else if (dirty || (!cont && !here && !calm.matches && t - lifeAt > (t < spout ? 30 : 90))) { dirty = false; lifeAt = t; drawLife(t); }
+  else if (dirty || (!cont && !here && !calm.matches && t - lifeAt > (t < spout ? 30 : 110))) { dirty = false; lifeAt = t; drawLife(t); }
+  else if (!fingers.size && t - rest > 900 && t - choreAt > choreFor * 2) { choreAt = t; chore(); requestAnimationFrame(() => choreFor = performance.now() - t); } // with rests, so that a tap is never kept waiting
 };
-const size = () => { const r = $('map').getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(5e6 / W / H)); for (const c of [front, back, life]) { const o = c === life ? 1 : OVER; c.width = W * dpr * o; c.height = H * dpr * o; } globe.view = null; if (ready) { land(); cam = target(); settle(); } };
+const size = () => { const r = $('map').getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt([2.6e6, 1.5e6, 9e5][tier] / W / H)); drop(); globe.from = null; for (const c of [globe, front, back, life]) { const o = c === life ? 1 : OVER; c.width = W * dpr * o; c.height = H * dpr * o; } globe.view = null; if (ready) { land(); cam = target(); settle(); } };
 const target = () => quest && quest.view && !quest.done ? quest.view() : here ? frame(grow(byId[here].box), quest ? .45 : .2) : cont ? frame(VIEWS[cont], .02) : frame(WORLD, 0);
 const grow = b => { const min = 700, w = Math.max(min, b[2] - b[0]), h = Math.max(min * .7, b[3] - b[1]), x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; return [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; };
 
@@ -251,9 +289,12 @@ const go = (c, id, origin) => {
   recolour(); fly(target());
   const h = id ? slug(byId[id].name) : c ? CONTINENTS[c].slug : ''; try { if (location.hash.slice(1) !== h) location.hash = h; } catch {}
 };
+let shutting = false;
 // The page can be put away to leave the whole map clear, and brought back. Choosing any place opens it again.
 const page = open => {
-  hush(); $('card').hidden = !open; $('about-place').hidden = open; $('about-place').textContent = `About ${here ? byId[here].name : CONTINENTS[cont].name}`;
+  const at = cont + here, el = $('card');
+  if (!open && !calm.matches && !shutting) { shutting = true; const f = el.animate([{ transform: 'none', opacity: 1 }, { transform: 'perspective(1600px) rotateX(-70deg)', opacity: 0 }], { duration: 230, easing: 'ease-in' }); f.onfinish = () => { if (at === cont + here) page(false); shutting = false; }; return; }
+  hush(); if (open && el.hidden && !calm.matches) dressCard(true); el.hidden = !open; $('about-place').hidden = open; $('about-place').textContent = `About ${here ? byId[here].name : CONTINENTS[cont].name}`;
   document.body.classList.toggle('has-card', open); fly(target()); (open ? $('card') : $('about-place')).focus({ preventScroll: true });
 };
 const visit = id => go(byId[id].id === 'RUS' && cont === 'as' ? 'as' : byId[id].cont, id);
@@ -284,7 +325,7 @@ const facts = rows => `<dl class="facts">${rows.filter(r => r[1]).map(([t, d]) =
 const plate = (kind, name, img, say) => `<button class="plate" data-look="${img}" data-name="${esc(name)}" data-say="${esc(say)}"><img src="${art(img)}" alt="${esc(name)}">${kind ? `<i>${kind}</i>` : ''}<b>${esc(name)}</b><small>${esc(say)}</small></button>`;
 let speech = '';
 const card = () => {
-  const el = $('card'); if (!cont) { el.hidden = true; return; }
+  const el = $('card'), fresh = el.hidden || el.classList.contains('blank'); if (!cont) { el.hidden = true; $('fold').hidden = true; return; }
   const c = CONTINENTS[cont], top = back => `<div class="top"><button data-back>${back}</button>${'speechSynthesis' in window ? '<button data-read>Read to me</button>' : ''}<button data-shut aria-label="Close this page"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>`;
   if (here) {
     const p = byId[here], q = PAGES[here], n = q ? q[0] : people(p.pop), lang = q ? q[1] : and(p.lang) + (p.more ? ' and more' : '');
@@ -305,7 +346,22 @@ const card = () => {
         : (c.big ? facts([['Biggest', c.big]]) : '') + '<h3>Countries with pictures</h3>' + chips(A) + '<h3>More countries</h3>' + chips(B) + (C.length ? '<h3>Islands and other places</h3>' + chips(C) : ''));
     speech = `${c.name}. ${c.count}. ${c.say}`;
   }
-  el.hidden = false; el.scrollTop = 0; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  if (!calm.matches) dressCard(fresh); el.hidden = false; el.scrollTop = 0;
+};
+// While the map flies the page waits: unseen if it is new, or as a blank sheet if it was already open. Its photographs load meanwhile.
+let pictures = null;
+const dressCard = fresh => { const el = $('card'); el.classList.add(fresh ? 'blank' : 'wait'); $('fold').hidden = true; pictures = Promise.race([Promise.all([...el.querySelectorAll('.lead img, .plate img')].slice(0, 1).map(i => i.decode().catch(() => {}))), new Promise(ok => setTimeout(ok, 900))]); };
+const unfold = async () => {
+  const el = $('card'), mine = pictures, fold = $('fold'); if (el.hidden || !mine) return;
+  await mine; if (pictures !== mine || el.hidden || flight) return; pictures = null; rest = performance.now() + 700;
+  const ink = () => { el.classList.remove('blank', 'wait'); fold.hidden = true; [...el.children].flatMap(c => c.classList.contains('story') ? [...c.children] : [c]).slice(0, 7).forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 55, fill: 'backwards', easing: 'cubic-bezier(.2,.7,.3,1)' })); };
+  if (!el.classList.contains('blank')) return ink();
+  // three leaves of paper open one after the other, like a folded map
+  Object.assign(fold.style, { left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.offsetWidth + 'px', height: el.offsetHeight + 'px' }); fold.hidden = false;
+  const [one, two, three] = fold.querySelectorAll('i'), o = { fill: 'both', easing: 'cubic-bezier(.3,.6,.3,1)' };
+  one.animate([{ opacity: 0, transform: 'translateX(40px) rotate(2deg)' }, { opacity: 1, transform: 'none' }], { ...o, duration: 220 });
+  two.animate([{ transform: 'rotateX(-179deg)' }, { transform: 'none' }], { ...o, duration: 300, delay: 170 });
+  three.animate([{ transform: 'rotateX(179deg)' }, { transform: 'none' }], { ...o, duration: 300, delay: 370 }).onfinish = () => { if (!fold.hidden && !el.hidden && !pictures) ink(); };
 };
 const hush = () => { try { speechSynthesis.cancel(); } catch {} };
 const read = () => { hush(); try { const u = new SpeechSynthesisUtterance(speech); u.lang = 'en-GB'; u.rate = .85; const v = speechSynthesis.getVoices().find(v => /en.GB/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch {} };
@@ -319,6 +375,7 @@ const hit = (x, y) => {
   return best ? { p: best, c: best.cont } : on;
 };
 const tap = (x, y) => {
+  if (!calm.matches) { const o = $('ripple'); o.style.left = x + 'px'; o.style.top = y + 'px'; o.animate([{ transform: 'scale(.15)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: 480, easing: 'ease-out' }); } // the tap is answered at once
   if (whale && Math.hypot(x - whale[0], y - whale[1]) < whale[2] * .6) { spout = performance.now() + 1600; return; }
   if (quest) return guess(x, y);
   const h = hit(x, y); if (!h) return; const o = unscr(x, y);
@@ -331,8 +388,8 @@ const zoom = (f, x = W / 2, y = H / 2) => { const p = unscr(x, y), w = Math.max(
 const clampCam = () => { cam.x = Math.max(-110000, Math.min(110000, cam.x)); cam.y = Math.max(-60000, Math.min(60000, cam.y)); };
 const fingers = new Map(), touch = $('sheet'); let moved = 0, pinched = false, start = [0, 0];
 const spot = e => { const r = touch.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-const steer = () => { if (flight) land(); clampCam(); $('home').hidden = false; nudged = performance.now(); dirty = true; };
-touch.addEventListener('pointerdown', e => { touch.setPointerCapture(e.pointerId); fingers.set(e.pointerId, spot(e)); if (fingers.size === 1) { moved = 0; pinched = false; start = spot(e); } else pinched = true; });
+const steer = () => { drop(); if (flight) land(); clampCam(); $('home').hidden = false; nudged = performance.now(); dirty = true; };
+touch.addEventListener('pointerdown', e => { touch.setPointerCapture(e.pointerId); fingers.set(e.pointerId, spot(e)); if (fingers.size === 1) { moved = 0; pinched = false; start = spot(e); } else pinched = true; rest = performance.now(); });
 touch.addEventListener('pointermove', e => {
   const was = fingers.get(e.pointerId); if (!was) return; const now = spot(e), k = W / cam.w;
   moved = Math.max(moved, Math.hypot(now[0] - start[0], now[1] - start[1])); if (moved < 14 && !pinched) return; // a finger that trembles is still a tap
@@ -355,7 +412,7 @@ $('card').onclick = e => {
   if ('back' in b.dataset) here ? go(cont, '') : go('', ''); else if ('shut' in b.dataset) page(false); else if ('read' in b.dataset) read(); else if (b.dataset.p) visit(b.dataset.p);
   else if (b.dataset.look) { $('look-img').src = art(b.dataset.look); $('look-img').alt = $('look-name').textContent = b.dataset.name; $('look-text').textContent = b.dataset.say; $('look').classList.toggle('scene', b.dataset.look.startsWith('place-')); $('look').classList.toggle('photo', b.dataset.look.startsWith('photos/')); $('look').showModal(); }
 };
-$('credits').onclick = () => $('about').showModal(); $('about').onclick = () => $('about').close();
+$('credits').onclick = () => { $('speed').textContent = `Speed check: ${pace ? Math.round(pace) + ' pictures a second' : 'zoom once, then look again'}. Screen ${innerWidth} × ${innerHeight}, scale ${devicePixelRatio}, level ${tier + 1}.`; $('about').showModal(); }; $('about').onclick = () => $('about').close();
 $('look').onclick = e => { if (e.target === $('look') || e.target === $('look-close')) $('look').close(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && quest && !$('play').open) return stop(); if (e.key === 'Escape' && !quest && !$('play').open && !$('look').open && !$('about').open && cont) here ? go(cont, '') : go('', ''); });
 if (document.fullscreenEnabled) { $('full').hidden = false; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); document.addEventListener('fullscreenchange', () => $('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'); }
@@ -457,7 +514,7 @@ const CENTRES = { af: [19, 13], an: [30, -81], as: [88, 50], eu: [20, 54], na: [
 for (const c in CENTRES) CONTINENTS[c].at = project(...CENTRES[c]);
 RELIEFS = Object.entries(RELIEF).flatMap(([k, l]) => l.map(([x, y]) => [k, ...project(x, y)])).sort((p, q) => p[2] - q[2]);
 SEANAMES = SEAS.map(([s, x, y]) => [s, ...project(x, y)]);
-Promise.all([fetch('data/map.json').then(r => { if (!r.ok) throw 0; return r.json(); }), fetch('data/pictures.json').then(r => r.json()).then(o => Object.assign(sheet, o)), fetch('data/animals.json').then(r => r.json()).then(o => Object.assign(cuts, o)), new Promise((ok, no) => { herd.onload = ok; herd.onerror = no; herd.src = 'data/animals.webp'; }), document.fonts.load('20px Fell'), document.fonts.load('italic 20px Fell'), document.fonts.load('700 20px Andika'), document.fonts.load('20px Andika')]).then(([rows]) => {
+Promise.all([fetch('data/map.json').then(r => { if (!r.ok) throw 0; return r.json(); }), fetch('data/pictures.json').then(r => r.json()).then(o => Object.assign(sheet, o)), fetch('data/animals.json').then(r => r.json()).then(o => Object.assign(cuts, o)), fetch('data/plates.json').then(r => r.json()).then(o => { for (const [n, box] of Object.entries(o)) { const img = new Image(); img.src = `data/plates/${n}.webp`; plates[n] = { box, img }; } }).catch(() => {}), new Promise((ok, no) => { herd.onload = ok; herd.onerror = no; herd.src = 'data/animals.webp'; }), document.fonts.load('20px Fell'), document.fonts.load('italic 20px Fell'), document.fonts.load('700 20px Andika'), document.fonts.load('20px Andika')]).then(([rows]) => {
   const tone = (t, f) => t.map((v, i) => v + ([255, 244, 218][i] - v) * f);
   for (const p of rows) {
     p.hiP = new Path2D(p.hi); p.loP = new Path2D(p.lo); byId[p.id] = p; const tint = rgb(TINTS[p.tint]);

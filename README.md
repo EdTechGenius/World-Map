@@ -24,6 +24,7 @@ It is a plain web page with no build step. Any web host works. On a computer: `n
 | `js/content.js` | The words for every continent and country |
 | `js/atlas.js`, `css/atlas.css` | The map, the zoom and the look |
 | `data/pictures.json` | Pictures, made by `npm run art` from `tools/build-art.mjs` |
+| `data/plates/` | The world and continents as ready-made pictures, for a smooth zoom on slow boards. Run `npm run plates` after changing borders or colours (needs Playwright) |
 | `data/flags.webp` | Flags, made by `npm run flags` |
 | `data/map.json` | Borders, made by `npm run map` from `tools/build-map.mjs` |
 

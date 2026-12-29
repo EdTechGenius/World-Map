@@ -39,6 +39,8 @@
   </div>
   <section id="quest" aria-label="Can you find…?" hidden></section>
   <div id="stamp" aria-hidden="true" hidden>Found!</div>
+  <div id="ripple" aria-hidden="true"></div>
+  <div id="fold" aria-hidden="true" hidden><i></i><i><i></i></i></div>
   <aside id="card" aria-live="polite" tabindex="-1" hidden></aside>
 </main>
 <dialog id="look"><img id="look-img" alt=""><div><h2 id="look-name"></h2><p id="look-text"></p><button id="look-close">Close</button></div></dialog>
@@ -47,7 +49,8 @@
 <p>The drawn animals, foods and some scenery are adapted from OpenMoji, the open-source emoji project, licensed CC BY-SA 4.0. They have been recoloured, and the landmark scenes that use them are shared under the same licence.</p>
 <p>Photographs, and the animals cut out of photographs on the map, are from Pexels, used under the Pexels licence.</p>
 <p>Borders: Natural Earth. Flags: flag-icons. Capitals and languages: mledoze/countries. Lettering: Andika and IM Fell.</p>
-<p>Numbers of people are rounded. They were last written in December 2026.</p><button>Close</button></dialog>
+<p>Numbers of people are rounded. They were last written in December 2026.</p>
+<p id="speed"></p><button>Close</button></dialog>
 <script src="js/content.js"></script>
 <script src="js/atlas.js"></script>
 </body>

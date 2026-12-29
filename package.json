@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "plates": "node tools/build-plates.mjs",
     "start": "python3 -m http.server 8000",
     "map": "node tools/build-map.mjs",
     "art": "node tools/build-art.mjs",
