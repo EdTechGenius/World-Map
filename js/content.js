@@ -222,7 +222,7 @@ const PHOTOS = {
   DZA: { animal: 29090608, place: 11974783, food: 41350305 },
   CMR: { food: 27556971, animal: 0, place: 0 },
   SEN: { animal: 34613970, place: 0, food: 0 },
-  GRL: { place: 4976057, animal: 28974085, food: 0 },
+  GRL: { place: 4976057, animal: 6642081, food: 0 },
   JAM: { place: 19565413, food: 27556985, animal: 0 },
   GTM: { place: 19254797, animal: 14510481, food: 10949543 },
   PAN: { place: 2906490, food: 566344, animal: 0 },

@@ -13,7 +13,7 @@ import numpy as np, onnxruntime as ort
 from PIL import Image, ImageChops, ImageFilter
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FULL = {'CHN': 15073098, 'GRL': 10226829, 'IND': 5107270, 'ISL': 11060491, 'USA': 7824827, 'BRA': 434041, 'WHA': 16159290}
+FULL = {'CHN': 15073098, 'GRL': 6642081, 'IND': 5107270, 'ISL': 11060491, 'USA': 7824827, 'BRA': 434041, 'WHA': 16159290}
 SAME = 'ALB ARE ARG AUS BEL BGR BOL CAN CHE COL CRI CYP CZE DEU DNK DZA ECU EGY ESP EST FIN FRA GBR GTM HRV IDN ITA JPN KAZ KEN KHM LBN LTU MDG MEX MLT MYS NAM NPL PER PHL POL ROU RUS SAU SEN SRB THA TUR URY WSM ZAF'.split()
 SIZE, EDGE, WIDE = 230, 5, 2048   # longest side, cream paper edge, sheet width
 

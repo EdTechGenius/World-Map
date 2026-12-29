@@ -94,13 +94,16 @@ const drawLand = () => {
   }
   const lift = here && byId[here];
   const paint = (p, up) => {
-    const path = close ? p.hiP : p.loP;
-    for (const u of p.units) { g.fillStyle = css(u.now); g.fill(u.whole ? path : close ? u.hiP : u.loP); }
+    const near = close || up, path = near ? p.hiP : p.loP;   // the chosen country always gets its best coastline
+    // Around the chosen country: one clean ink line, with inlets too narrow to see filled in, like a puzzle piece
+    if (up) { g.lineWidth = 9 / k; g.strokeStyle = INK; g.stroke(path); }
+    for (const u of p.units) { const part = u.whole ? path : near ? u.hiP : u.loP; g.fillStyle = css(u.now); if (up) { g.lineWidth = 4.5 / k; g.strokeStyle = g.fillStyle; g.stroke(part); } g.fill(part); }
     g.fillStyle = grain; g.fill(path);
     if (fine && (close || (p.full[2] - p.full[0]) * k > 60)) {   // darker wash just inside the border, as if tinted by hand
       g.save(); g.clip(path); g.lineWidth = (up ? 26 : 13) / k; g.strokeStyle = css(p.units[0].now.map(v => v * .8), .38); g.stroke(path); g.restore();
     }
-    g.lineWidth = (up ? 2.6 : close ? 1.3 : .8) / k; g.strokeStyle = INK; g.stroke(path);
+    if (up) { g.lineWidth = .9 / k; g.strokeStyle = css(p.units[0].now.map(v => v * .62), .55); } else { g.lineWidth = (close ? 1.3 : .8) / k; g.strokeStyle = INK; }
+    g.stroke(path);
   };
   for (const p of seen) if (p !== lift) paint(p);
   if (lift) { g.save(); g.shadowColor = '#17424d99'; g.shadowBlur = 18 * dpr; g.shadowOffsetY = 9 * dpr; g.fillStyle = '#fff'; g.fill(lift.hiP); g.restore(); paint(lift, true); }
