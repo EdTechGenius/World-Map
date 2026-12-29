@@ -21,7 +21,8 @@ let places = [], byId = {}, units = [], ready = false;
 let quest = null;                             // the game, while it is being played
 let mode = '', cont = '', here = '';          // what is lit, which continent, which country
 let cam = { x: 0, y: 0, w: 220000 }, flight = null, dirty = true, W = 1, H = 1, dpr = 1;
-const land = $('land'), life = $('life'), g = land.getContext('2d'), a = life.getContext('2d');
+const life = $('life'), a = life.getContext('2d'), globe = $('globe'), probe = document.createElement('canvas').getContext('2d');
+let front = $('land'), back = $('next'), g = front.getContext('2d'); // two finished pictures of the map: the one on show, and the one being flown to
 const pics = {}, sheet = {}, links = {}, cuts = {}, herd = new Image(); let codes = [];
 const art = name => name.startsWith('photos/') ? name : links[name] ||= URL.createObjectURL(new Blob([sheet[name]], { type: 'image/svg+xml' }));
 const pic = (name, px = 320) => {               // drawings are turned into bitmaps once, so zooming stays smooth
@@ -40,8 +41,8 @@ const frame = (b, pad = .1) => {     // centre a box in the part of the map the 
   return { x: (b[0] + b[2]) / 2 + right / 2 / k, y: (b[1] + b[3]) / 2 + (below - above) / 2 / k, w: W / k };
 };
 const fly = to => {
-  const from = { ...cam };
-  if (calm.matches) { cam = to; flight = null; dirty = true; return; }
+    if (!ready) return; land(); stale = false; const from = { ...cam };
+  if (calm.matches) { cam = to; settle(); return; }
   // One continuous swoop: out, across and in (van Wijk and Nuij's smooth zoom)
   const rho = 1.25, dx = to.x - from.x, dy = to.y - from.y, d = Math.hypot(dx, dy), w0 = from.w, w1 = to.w; let S, at;
   if (d < w0 * 1e-4) { S = Math.log(w1 / w0) / rho; at = s => ({ x: from.x + dx * s / (S || 1), y: from.y + dy * s / (S || 1), w: w0 * Math.exp(rho * s) }); }
@@ -50,10 +51,49 @@ const fly = to => {
     const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1); S = (r1 - r0) / rho;
     at = s => { const c = Math.cosh(r0), u = w0 / (r2 * d) * (c * Math.tanh(rho * s + r0) - Math.sinh(r0)); return { x: from.x + u * dx, y: from.y + u * dy, w: w0 * c / Math.cosh(rho * s + r0) }; };
   }
-  flight = { at, S, to, t0: performance.now(), ms: Math.min(2600, 700 + Math.abs(S) * 620) };
+  glide({ at, S, to, ms: Math.min(2400, 520 + Math.abs(S) * 620) });
 };
 const scr = (x, y) => { const k = W / cam.w; return [(x - cam.x) * k + W / 2, (y - cam.y) * k + H / 2]; };
 const unscr = (x, y) => { const k = W / cam.w; return [(x - W / 2) / k + cam.x, (y - H / 2) / k + cam.y]; };
+
+/* ---------- gliding ----------
+   Nothing is redrawn while the map moves. The place it is going to is drawn once, then the screen's own graphics chip
+   slides and scales the finished pictures. This keeps the zoom smooth on slow smart boards. */
+let stale = false, nudged = 0, globeTimer = 0;
+const ease = f => f < .5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
+const shift = (v, c) => { const k = W / c.w; return `translate(${((v.x - c.x) * k).toFixed(2)}px,${((v.y - c.y) * k).toFixed(2)}px) scale(${(v.w / c.w).toFixed(5)})`; };
+const sheets = () => [globe, front, life].filter(e => e.view);
+const calmDown = () => { back.classList.remove('soft'); front.classList.remove('soft'); for (const e of [globe, front, back, life]) { e.getAnimations().forEach(x => x.cancel()); e.style.transform = ''; } };
+const glide = f => {
+  const n = 60, path = Array.from({ length: n + 1 }, (_, i) => i === n ? f.to : f.at(ease(i / n) * f.S)), run = e => e.animate(path.map(c => ({ transform: shift(e.view, c) })), { duration: f.ms, fill: 'both' });
+  const v = front.view, reach = OVER * .49, within = path.every(c => Math.abs(c.x - v.x) + c.w / 2 < v.w * reach && Math.abs(c.y - v.y) + c.w / 2 * H / W < v.w * reach * H / W); // then nothing underneath can show
+  flight = f; f.t0 = performance.now(); globe.style.visibility = globe.view && !within ? 'visible' : 'hidden';
+  const lead = sheets().map(run)[0] || null; life.animate([{ opacity: getComputedStyle(life).opacity }, { opacity: 0 }], { duration: 180, fill: 'both' });
+  // the destination is drawn a slice at a time, so the graphics chip is never kept waiting
+  f.done = lead; back.classList.add('soft'); if (!within) front.classList.add('soft'); let step;
+  const draw = () => {
+    if (flight !== f) return; step ||= painting(back, f.to); if (!step()) return requestAnimationFrame(draw);
+    back.style.zIndex = 2; front.style.zIndex = 1; const at = lead ? lead.currentTime || 0 : 0; run(back).currentTime = at;
+    const wait = f.to.w < front.view.w * .5 ? Math.max(0, f.ms * .22 - at) : 0; f.fade = back.animate([{ opacity: 0 }, { opacity: 1 }], { delay: wait, duration: Math.max(260, Math.min(620, f.ms * .4)), fill: 'both', easing: 'ease-in-out' });
+  };
+  requestAnimationFrame(() => requestAnimationFrame(draw));
+};
+// The flight is over (or something new has been tapped): keep whichever picture is on show
+const land = done => {
+  const f = flight; if (!f) return; flight = null;
+  if (done || (f.fade && getComputedStyle(back).opacity > .5)) [front, back] = [back, front];
+  calmDown(); front.style.zIndex = 1; front.style.opacity = 1; back.style.zIndex = 0; back.style.opacity = 0;
+  if (!done) { life.view = null; a.clearRect(0, 0, W, H); follow(); }
+};
+const follow = () => { globe.style.visibility = globe.view ? 'visible' : 'hidden'; for (const e of sheets()) e.style.transform = shift(e.view, cam); };
+// Draw everything sharply where the camera now stands
+const settle = () => {
+  if (flight) land(); nudged = 0; stale = false; calmDown(); paintTo(front, cam); front.style.opacity = 1; front.style.zIndex = 1; back.style.opacity = 0; showLife();
+};
+const showLife = () => {
+  globe.style.visibility = 'hidden'; life.view = { ...cam }; dirty = false; drawLife(performance.now()); if (!calm.matches) life.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+  clearTimeout(globeTimer); globeTimer = setTimeout(() => { if (!flight && !nudged) paintGlobe(); }, 700);
+};
 
 /* ---------- colour ---------- */
 const wanted = u => {
@@ -61,11 +101,7 @@ const wanted = u => {
   if (cont) return u.cont !== cont ? FADED : cont === 'an' ? u.lit : u.tint;
   return mode === 'continents' ? u.lit : mode === 'countries' ? u.tint : PAPER;
 };
-const recolour = origin => {         // the wash spreads outwards from where you tapped
-  const now = performance.now(), o = origin || [cam.x, cam.y];
-  for (const u of units) { u.from = u.now.slice(); u.to = wanted(u); u.t0 = now + (calm.matches ? 0 : Math.min(900, Math.hypot(u.p.at[0] - o[0], u.p.at[1] - o[1]) / 110000 * 900)); u.busy = true; }
-  dirty = true;
-};
+const recolour = () => { for (const u of units) u.now = wanted(u); stale = true; };
 
 /* ---------- drawing the land ---------- */
 const relief = {
@@ -75,25 +111,26 @@ const relief = {
   dune(c, s) { c.beginPath(); c.moveTo(-s, .25 * s); c.quadraticCurveTo(-.4 * s, -.5 * s, .1 * s, .1 * s); c.quadraticCurveTo(.5 * s, -.3 * s, s, .25 * s); c.stroke(); },
 };
 let RELIEFS = [], SEANAMES = [];
-let fine = false, nudged = -1e9; const ghost = $('ghost');
-const drawLand = () => {
-  const k = W / cam.w, t = performance.now(); let busy = false;
-  // While the map is moving, draw a lighter version; the fine detail fades in on landing
-  const moving = !!flight || t - nudged < 160 || units.some(u => u.busy && t - u.t0 < 560), close = k > (moving ? .06 : .021);
-  if (moving) { fine = false; busy = true; }
-  else if (!fine) {
-    fine = true;
-    if (!calm.matches) { const c = ghost.getContext('2d'); ghost.width = land.width; ghost.height = land.height; c.drawImage(land, 0, 0); ghost.getAnimations().forEach(x => x.cancel()); ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' }); }
-  }
+// Each picture is a little larger than the map, so that its soft edges stay out of sight once the flight has landed
+const OVER = 1.2;
+const painting = (canvas, view) => {        // draws one slice each time it is called, and returns true when the picture is finished
+  const v = { x: view.x, y: view.y, w: view.w * OVER }, job = drawLand(true); canvas.view = null;
+  return () => { const keep = [cam, W, H]; cam = v; W *= OVER; H *= OVER; g = canvas.getContext('2d'); const { done } = job.next(); [cam, W, H] = keep; if (done) canvas.view = { ...view }; return done; };
+};
+const paintTo = (canvas, view) => { const step = painting(canvas, view); while (!step()); };
+// A light picture of the whole world lies underneath, for the edges when the map is dragged or flies a long way
+const paintGlobe = () => {
+  const keep = [cam, dpr]; cam = { x: 0, y: 0, w: Math.max(225000, 122000 * W / H) }; dpr = Math.min(1.5, 2048 / W); globe.width = W * dpr; globe.height = H * dpr; g = globe.getContext('2d'); for (const _ of drawLand(false)); globe.view = cam; [cam, dpr] = keep;
+};
+const drawLand = function* (fine) {
+  let work = 0; const tired = p => (work += p.hi.length) > 60000 && !(work = 0);
+  const k = W / cam.w, close = fine && k > .021;
   const L = cam.x - W / 2 / k, R = cam.x + W / 2 / k, T = cam.y - H / 2 / k, B = cam.y + H / 2 / k, m = 30 / k;
   const seen = places.filter(p => p.full[0] < R + m && p.full[2] > L - m && p.full[1] < B + m && p.full[3] > T - m);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = SEA; g.fillRect(0, 0, W, H);
   const M = () => g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - cam.x * k), dpr * (H / 2 - cam.y * k));
   M(); g.lineJoin = 'round';
-  for (const [w, c] of [[30, '#88cbcb'], [18, '#9dd6d3'], [8, '#bfe6df']]) { if (moving && w === 18) continue; g.lineWidth = w / k; g.strokeStyle = c; for (const p of seen) g.stroke(close ? p.hiP : p.loP); }
-  for (const u of units) {
-    if (u.busy) { const f = Math.max(0, Math.min(1, (t - u.t0) / (calm.matches ? 1 : 520))), e = f * f * (3 - 2 * f); u.now = u.from.map((v, i) => v + (u.to[i] - v) * e); if (f === 1) u.busy = false; else busy = true; }
-  }
+  for (const [w, c] of [[30, '#88cbcb'], [18, '#9dd6d3'], [8, '#bfe6df']]) { if (!fine && w !== 8) continue; g.lineWidth = w / k; g.strokeStyle = c; for (const p of seen) { g.stroke(k > (w > 8 ? .06 : .021) && fine ? p.hiP : p.loP); if (close && tired(p)) yield; } }
   const lift = here && byId[here];
   const paint = (p, up) => {
     const near = close || up, path = near ? p.hiP : p.loP;   // the chosen country always gets its best coastline
@@ -107,13 +144,12 @@ const drawLand = () => {
     if (up) { g.lineWidth = .9 / k; g.strokeStyle = css(p.units[0].now.map(v => v * .62), .55); } else { g.lineWidth = (close ? 1.3 : .8) / k; g.strokeStyle = INK; }
     g.stroke(path);
   };
-  for (const p of seen) if (p !== lift) paint(p);
+  for (const p of seen) if (p !== lift) { paint(p); if (close && tired(p)) yield; }
   if (lift) { g.save(); g.shadowColor = '#17424d99'; g.shadowBlur = 18 * dpr; g.shadowOffsetY = 9 * dpr; g.fillStyle = '#fff'; g.fill(lift.hiP); g.restore(); paint(lift, true); }
   const s = Math.max(6, Math.min(26, 900 * k)) * (W < 700 ? .75 : 1);
   g.strokeStyle = INK; g.lineCap = 'round'; g.globalAlpha = lift ? .55 : .9;
   for (const [kind, x, y] of RELIEFS) { const [sx, sy] = scr(x, y); if (sx < -30 || sy < -30 || sx > W + 30 || sy > H + 30) continue; g.setTransform(dpr, 0, 0, dpr, dpr * sx, dpr * sy); g.lineWidth = Math.max(.7, s / 14); relief[kind](g, s); }
   g.globalAlpha = 1;
-  return busy;
 };
 let grain; // soft watercolour mottling on the land
 { const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
@@ -132,7 +168,7 @@ const fit = (id, z) => { const [, , w, h] = cuts[id], f = Math.min(z / Math.sqrt
 const beast = (id, x, y, z) => { const [w, h] = fit(id, z); a.drawImage(herd, ...cuts[id], x - w / 2, y - h / 2, w, h); };
 // Beside a big continent name an animal may move over, but it never leaves its own country
 const AROUND = [[0, 0]]; for (const d of [30, 50, 70, 95]) for (let i = 0; i < 12; i++) AROUND.push([d * Math.sin(i * Math.PI / 6), d * Math.cos(i * Math.PI / 6)]);
-const inside = (p, x, y) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); const ok = g.isPointInPath(p.loP, ...unscr(x, y)); g.restore(); return ok; };
+const inside = (p, x, y) => probe.isPointInPath(p.loP, ...unscr(x, y));
 const drawLife = t => {
   const k = W / cam.w; a.setTransform(dpr, 0, 0, dpr, 0, 0); a.clearRect(0, 0, W, H); targets = [];
   const edge = $('card').hidden || !roomy() ? W : $('card').offsetLeft, taken = [], big = Math.max(.8, Math.min(1.5, W / 1250));
@@ -164,7 +200,7 @@ const drawLife = t => {
   // little countries get a round marker so that they can be seen and tapped
   if (zoomed && !here) for (const p of places) if (p.name && p.cont !== 'an' && (cont ? p.cont === cont : p.real) && p.id !== here) {
     const px = Math.max(p.box[2] - p.box[0], p.box[3] - p.box[1]) * k; if (px > 15) continue; const [x, y] = scr(...p.at); if (x < 0 || y < 0 || x > W || y > H) continue;
-    const r = cont ? 7 * big : 3.5 * big; a.beginPath(); a.arc(x, y, r, 0, 7); a.fillStyle = css(p.units[0].now); a.fill(); a.lineWidth = 1.8; a.strokeStyle = INK; a.stroke(); targets.push([x, y, cont ? 24 : 13, p]);
+    const r = cont ? 7 * big : 3.5 * big; a.beginPath(); a.arc(x, y, r, 0, 7); a.fillStyle = css(p.units[0].now); a.fill(); a.lineWidth = 1.8; a.strokeStyle = INK; a.stroke(); targets.push([x, y, cont ? 24 : 13, p, r + 3]);
   }
   const pages = (cont || here ? ORDER : STARS).map(id => byId[id]).filter(p => active(p));
   for (const p of places) p.shown = 0;
@@ -178,7 +214,7 @@ const drawLife = t => {
     { let ok = false; for (const [ox, oy] of cont ? [[0, 0], [0, -h * .5], [0, h * .5], [w * .5, 0], [-w * .5, 0]] : mode === 'continents' ? AROUND : [[0, 0]]) if ((cont || !ox && !oy || inside(p, x + ox, y + oy)) && free(x + ox - w / 2, y + oy - h / 2, w, h)) { x += ox; y += oy; ok = true; break; } if (!ok) { p.shown = 0; continue; } }
     beast(p.id, x, y - h / 2 + zh / 2, z);
     if (label) text(p.name, x, y + h / 2 - ls * .6, ls, { bold: 1, halo: '#fff8e8' });
-    targets.push([x, y, Math.max(zw, zh) / 2, p]);
+    targets.push([x, y, Math.max(zw, zh) / 2, p, Math.min(zw, zh) * .3]);
     p.shown = label;
   }
   if (cont && !here && cont !== 'an') for (const p of [...places].sort((p, q) => !!PAGES[q.id] - !!PAGES[p.id])) if (p.cont === cont && p.name && !p.shown) {
@@ -196,13 +232,15 @@ const ORDER = ['CYP', 'USA', 'BRA', 'CHN', 'AUS', 'EGY', 'IND', 'CAN', 'TZA', 'R
 let lifeAt = 0;
 const loop = t => {
   requestAnimationFrame(loop); if (!ready) return;
-  if (flight) { const f = Math.min(1, (t - flight.t0) / flight.ms), e = f < .5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2; cam = f >= 1 ? flight.to : flight.at(Math.max(0, e) * flight.S); if (f >= 1) flight = null; dirty = true; }
-  const was = dirty;
-  if (dirty) { dirty = false; if (drawLand()) dirty = true; }
-  if (was || (!cont && !here && !calm.matches && t - lifeAt > 40)) { lifeAt = t; drawLife(t); }
+  if (flight) {
+    const f = flight, q = Math.min(1, (f.done ? f.done.currentTime ?? 0 : t - f.t0) / f.ms); cam = q >= 1 ? f.to : f.at(Math.max(0, ease(q)) * f.S);
+    if (q >= 1 && f.fade && (f.fade.playState === 'finished' || f.fade.currentTime >= f.fade.effect.getComputedTiming().endTime)) { land(true); showLife(); }
+  } else if (nudged) { if (dirty) { dirty = false; follow(); } if (!fingers.size && t - nudged > 180) settle(); }
+  else if (stale) fly({ ...cam });
+  else if (dirty || (!cont && !here && !calm.matches && t - lifeAt > (t < spout ? 30 : 90))) { dirty = false; lifeAt = t; drawLife(t); }
 };
-const size = () => { const r = $('map').getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1); for (const c of [land, life]) { c.width = W * dpr; c.height = H * dpr; } if (ready) { flight = null; cam = target(); } dirty = true; };
-const target = () => here ? frame(grow(byId[here].box), quest ? .45 : .2) : cont ? frame(VIEWS[cont], .02) : frame(WORLD, 0);
+const size = () => { const r = $('map').getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(5e6 / W / H)); for (const c of [front, back, life]) { const o = c === life ? 1 : OVER; c.width = W * dpr * o; c.height = H * dpr * o; } globe.view = null; if (ready) { land(); cam = target(); settle(); } };
+const target = () => quest && quest.view && !quest.done ? quest.view() : here ? frame(grow(byId[here].box), quest ? .45 : .2) : cont ? frame(VIEWS[cont], .02) : frame(WORLD, 0);
 const grow = b => { const min = 700, w = Math.max(min, b[2] - b[0]), h = Math.max(min * .7, b[3] - b[1]), x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; return [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; };
 
 /* ---------- going places ---------- */
@@ -210,7 +248,7 @@ const go = (c, id, origin) => {
   hush(); cont = c; here = id; if (!mode && c) mode = id ? 'countries' : 'continents';
   card(); list(); $('home').hidden = !c; $('about-place').hidden = true; document.body.classList.toggle('has-card', !!c);
   $('hint').hidden = !!c; if (!c) hint();
-  recolour(origin || (id ? byId[id].at : c ? CONTINENTS[c].at : null)); fly(target());
+  recolour(); fly(target());
   const h = id ? slug(byId[id].name) : c ? CONTINENTS[c].slug : ''; try { if (location.hash.slice(1) !== h) location.hash = h; } catch {}
 };
 // The page can be put away to leave the whole map clear, and brought back. Choosing any place opens it again.
@@ -274,10 +312,11 @@ const read = () => { hush(); try { const u = new SpeechSynthesisUtterance(speech
 
 /* ---------- touch, mouse and keys ---------- */
 const hit = (x, y) => {
-  let best = null, bd = 1e9; for (const [tx, ty, r, p] of targets) { const d = Math.hypot(x - tx, y - ty); if (d < r && d < bd) { bd = d; best = p; } }
-  if (best) return { p: best, c: best.cont };
-  const w = unscr(x, y); g.setTransform(1, 0, 0, 1, 0, 0);
-  for (const u of units) if (u.p.full[0] <= w[0] && u.p.full[2] >= w[0] && u.p.full[1] <= w[1] && u.p.full[3] >= w[1] && g.isPointInPath(u.hiP, ...w)) return { p: u.p, c: u.cont };
+  let best = null, bd = 1e9; const w = unscr(x, y); let on;
+  for (const u of units) if (u.p.full[0] <= w[0] && u.p.full[2] >= w[0] && u.p.full[1] <= w[1] && u.p.full[3] >= w[1] && probe.isPointInPath(u.hiP, ...w)) { on = { p: u.p, c: u.cont }; break; }
+  // A little country's dot reaches further over the sea than over a neighbour, so Liechtenstein cannot take Switzerland's taps
+  for (const [tx, ty, r, p, dot] of targets) { const d = Math.hypot(x - tx, y - ty); if (d < (on && dot ? dot : r) && d < bd) { bd = d; best = p; } }
+  return best ? { p: best, c: best.cont } : on;
 };
 const tap = (x, y) => {
   if (whale && Math.hypot(x - whale[0], y - whale[1]) < whale[2] * .6) { spout = performance.now() + 1600; return; }
@@ -290,19 +329,21 @@ const tap = (x, y) => {
 };
 const zoom = (f, x = W / 2, y = H / 2) => { const p = unscr(x, y), w = Math.max(900, Math.min(260000, cam.w * f)), r = w / cam.w; return { x: p[0] + (cam.x - p[0]) * r, y: p[1] + (cam.y - p[1]) * r, w }; };
 const clampCam = () => { cam.x = Math.max(-110000, Math.min(110000, cam.x)); cam.y = Math.max(-60000, Math.min(60000, cam.y)); };
-const fingers = new Map(); let moved = 0, pinched = false;
-life.addEventListener('pointerdown', e => { life.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.offsetX, e.offsetY]); if (fingers.size === 1) { moved = 0; pinched = false; } else pinched = true; });
-life.addEventListener('pointermove', e => {
-  const was = fingers.get(e.pointerId); if (!was) return; const now = [e.offsetX, e.offsetY], k = W / cam.w;
-  moved += Math.hypot(now[0] - was[0], now[1] - was[1]); if (moved < 12) return;
-  flight = null;
+const fingers = new Map(), touch = $('sheet'); let moved = 0, pinched = false, start = [0, 0];
+const spot = e => { const r = touch.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const steer = () => { if (flight) land(); clampCam(); $('home').hidden = false; nudged = performance.now(); dirty = true; };
+touch.addEventListener('pointerdown', e => { touch.setPointerCapture(e.pointerId); fingers.set(e.pointerId, spot(e)); if (fingers.size === 1) { moved = 0; pinched = false; start = spot(e); } else pinched = true; });
+touch.addEventListener('pointermove', e => {
+  const was = fingers.get(e.pointerId); if (!was) return; const now = spot(e), k = W / cam.w;
+  moved = Math.max(moved, Math.hypot(now[0] - start[0], now[1] - start[1])); if (moved < 14 && !pinched) return; // a finger that trembles is still a tap
+  if (flight) land();
   if (fingers.size === 2) { const o = [...fingers].find(([i]) => i !== e.pointerId)[1], d0 = Math.hypot(was[0] - o[0], was[1] - o[1]), d1 = Math.hypot(now[0] - o[0], now[1] - o[1]); if (d1 > 5) cam = zoom(d0 / d1, (now[0] + o[0]) / 2, (now[1] + o[1]) / 2); }
   else if (fingers.size === 1) { cam = { ...cam, x: cam.x - (now[0] - was[0]) / k, y: cam.y - (now[1] - was[1]) / k }; }
-  clampCam(); $('home').hidden = false; nudged = performance.now(); fingers.set(e.pointerId, now); dirty = true;
+  steer(); fingers.set(e.pointerId, now);
 });
-const up = e => { if (!fingers.delete(e.pointerId)) return; if (e.type === 'pointerup' && !fingers.size && moved < 12 && !pinched) tap(e.offsetX, e.offsetY); };
-life.addEventListener('pointerup', up); life.addEventListener('pointercancel', up);
-life.addEventListener('wheel', e => { e.preventDefault(); flight = null; cam = zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), e.offsetX, e.offsetY); clampCam(); $('home').hidden = false; nudged = performance.now(); dirty = true; }, { passive: false });
+const up = e => { if (!fingers.delete(e.pointerId)) return; if (e.type === 'pointerup' && !fingers.size && moved < 14 && !pinched) tap(...spot(e)); };
+touch.addEventListener('pointerup', up); touch.addEventListener('pointercancel', up);
+touch.addEventListener('wheel', e => { e.preventDefault(); if (flight) land(); cam = zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), ...spot(e)); steer(); }, { passive: false });
 $('in').onclick = () => fly(zoom(.55)); $('out').onclick = () => fly(zoom(1.8));
 $('home').onclick = () => { if (!quest) return go('', ''); $('home').hidden = true; fly(target()); }; $('about-place').onclick = () => page(true);
 $('mode-continents').onclick = () => light('continents'); $('mode-countries').onclick = () => light('countries');
@@ -329,11 +370,15 @@ const cutout = id => { const [x, y, w, h] = cuts[id], s = pics['cut-' + id] ||= 
 const token = (kind, id) => kind === 'continents' ? shape(id) : kind === 'countries' ? flag(byId[id]) : cutout(id);
 const homeOf = id => quest.kind === 'continents' ? id : byId[id].cont;
 const nameOf = (kind, id) => kind === 'countries' ? byId[id].name : kind === 'animals' ? HOMES[id][0] : CONTINENTS[id].name;
+const span = p => Math.min(p.box[2] - p.box[0], p.box[3] - p.box[1]);
+// The map flies closer for a small country, so that it is an easy size to tap. The answer is put off to one side, with the rest of its continent filling the view.
+const nearer = (id, u, v) => { const p = byId[id], f = frame(VIEWS[p.cont], .02), big = W < 700 ? 44 : 84, z = Math.min(1, Math.max(.3, span(p) * W / f.w / big)), top = $('quest').offsetHeight + 60, w = f.w * z, h = w * H / W, m = Math.min(1, top / H + .12);
+  const x = p.at[0] + Math.sign(f.x - p.at[0]) * Math.abs(u) * w * .26, y = p.at[1] + Math.sign(f.y - p.at[1]) * Math.abs(v) * h * .16 - (m - .15) * h * .25; return z < 1 ? { x, y, w } : f; };
 const pool = kind => {
   if (kind === 'continents') return Object.keys(CONTINENTS); if (kind === 'animals') return Object.keys(HOMES);
   // well-known countries that are easily seen and tapped once the map has flown to their continent
   return ORDER.slice(0, 64).filter(id => { const p = byId[id], v = frame(VIEWS[p.cont], .02), k = W / v.w, x = (p.at[0] - v.x) * k, y = (p.at[1] - v.y) * k;
-    return id !== 'RUS' && Math.abs(x) < W / 2 - 40 && Math.abs(y) < H / 2 - 40 && (id === 'CYP' || Math.min(p.box[2] - p.box[0], p.box[3] - p.box[1]) * k > (W < 700 ? 12 : 22)); });
+    return id !== 'RUS' && Math.abs(x) < W / 2 - 40 && Math.abs(y) < H / 2 - 40 && (id === 'CYP' || span(p) * k > (W < 700 ? 12 : 22)); });
 };
 const deal = kind => {                     // nothing comes round again until the rest have had a turn, and one continent never fills a game
   const all = pool(kind), old = asked[kind] ||= []; const l = all.map(id => [old.indexOf(id), Math.random(), id]).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(r => r[2]), out = [], n = {};
@@ -356,15 +401,15 @@ const say = (line, more = '', next = '') => {
 const stamps = () => { $('stamps').innerHTML = `<h3>${GAMES[quest.kind]}</h3><ol>${quest.ids.map((id, i) => `<li class="${i in quest.got ? quest.got[i] ? 'got' : 'seen' : i === quest.at ? 'now' : ''}">${i in quest.got ? token(quest.kind, id) + `<span>${esc(nameOf(quest.kind, id))}</span>` : `<span>${i + 1}</span>`}</li>`).join('')}</ol>`; };
 const ask = () => {
   const q = quest; hush(); q.at++; q.id = q.ids[q.at]; q.wrong = 0; q.done = false; q.miss = null; $('stamp').hidden = true; $('home').hidden = true;
-  cont = q.kind === 'countries' ? homeOf(q.id) : ''; here = '';
+  cont = q.kind === 'countries' ? homeOf(q.id) : ''; here = ''; { const u = Math.random() * 2 - 1, v = Math.random() * 2 - 1; q.view = cont && (() => nearer(q.id, u, v)); }
   if (q.kind === 'countries') say(`Can you find ${the(byId[q.id].name)}?`, `Look in ${CONTINENTS[cont].name}.`); else if (q.kind === 'animals') say(`Which continent do ${HOMES[q.id][0]} come from?`, 'Tap it on the map.'); else say(`Can you find ${CONTINENTS[q.id].name}?`, 'Tap it on the map.');
-  stamps(); recolour(cont ? CONTINENTS[cont].at : null); fly(target());
+  stamps(); recolour(); fly(target());
 };
 const guess = (x, y) => {
   const q = quest; if (q.done) return; const h = hit(x, y), goal = homeOf(q.id);
   if (q.kind === 'countries') {
-    const p = byId[q.id], r = Math.hypot(...scr(...p.at).map((v, i) => v - [x, y][i])), close = r < 26 && (!h || h.p === p || (p.box[2] - p.box[0]) * W / cam.w < 40); // a small country does not need a perfect aim
-    if (close || (h && h.p === p)) return found(true); if (!h || !h.p.name) return; q.miss = [h.p.name, ...unscr(x, y)];
+    const p = byId[q.id], r = Math.hypot(...scr(...p.at).map((v, i) => v - [x, y][i])), close = r < 34 && (!h || h.p === p || span(p) * W / cam.w < 60); // a small country does not need a perfect aim
+    if (close || (h && h.p === p)) return found(true); if (!h || !h.p.name || (!PAGES[h.p.id] && span(h.p) * W / cam.w < 14)) return; q.miss = [h.p.name, ...unscr(x, y)];
   } else { if (!h) return; if (h.c === goal) return found(true); q.miss = [CONTINENTS[h.c].name, ...unscr(x, y)]; }
   q.wrong++; dirty = true; hush(); const more = q.kind === 'countries' ? the(byId[q.id].name) : q.kind === 'animals' ? 'their home' : CONTINENTS[q.id].name;
   say(`That’s ${the(q.miss[0])}.`, q.wrong > 1 ? `Look inside the red ring to find ${more}.` : `Good try! Keep looking for ${more}.`);
@@ -374,7 +419,7 @@ const found = yes => {
   const next = last ? 'See your stamps' : 'Next one';
   if (q.kind === 'animals') { const n = HOMES[q.id][0]; say(`${yes ? 'Yes! ' : ''}${n[0].toUpperCase() + n.slice(1)} come from ${CONTINENTS[c].name}.`, HOMES[q.id][1], next); }
   else say(yes ? `Yes! You found ${the(nameOf(q.kind, q.id))}.` : `Here is ${the(nameOf(q.kind, q.id))}.`, '', next);
-  stamps(); $('stamp').hidden = !yes; recolour(here ? byId[here].at : CONTINENTS[c].at); fly(target()); $('quest').querySelector('[data-next]').focus({ preventScroll: true });
+  stamps(); $('stamp').hidden = !yes; recolour(); fly(target()); $('quest').querySelector('[data-next]').focus({ preventScroll: true });
 };
 const finish = () => {
   const { kind, ids, got } = quest, n = got.filter(Boolean).length; stop();
@@ -386,9 +431,6 @@ const stop = () => { leave(); go('', ''); };
 // What the map shows during a game: no names, until something has been tapped
 const clues = (k, big) => {
   const q = quest, name = (s, x, y, px) => text(s, Math.max(110, Math.min(W - 110, x)), y, px, { bold: 1, halo: '#fff8e8' });
-  if (cont && !here && !q.done) for (const p of places) if (p.cont === cont && p.name && p.real) { // little countries keep their markers
-    if (Math.max(p.box[2] - p.box[0], p.box[3] - p.box[1]) * k > 15) continue; const [x, y] = scr(...p.at); a.beginPath(); a.arc(x, y, 7 * big, 0, 7); a.fillStyle = css(p.units[0].now); a.fill(); a.lineWidth = 1.8; a.strokeStyle = INK; a.stroke(); targets.push([x, y, 20, p]);
-  }
   if (q.done) {
     if (here) { const [x, y] = scr(...byId[here].at); name(byId[here].name, x, y, 38 * big); }
     else { const [x, y] = scr(...CONTINENTS[cont].at), px = Math.max(34, W / 22); text(CONTINENTS[cont].name, x, y, px, { fell: 1, halo: '#fff8e8' }); if (q.kind === 'animals') { const at = scr(...byId[q.id].at), z = 150 * big; const lift = Math.abs(at[1] - y) < z * .7 && Math.abs(at[0] - x) < z * 1.5 ? (at[1] < y ? y - z * .75 : y + z * .75) : at[1]; beast(q.id, at[0], lift, z); } }
