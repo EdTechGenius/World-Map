@@ -1,6 +1,6 @@
 # Our world atlas
 
-An illustrated world map for primary school, made for smart boards and iPads. Years 1–3 have pictures and a game; years 4–6 have nine maps of facts and figures.
+An illustrated world map for primary school, made for smart boards and iPads. Years 1–3 have pictures and a game; years 4–6 have ten maps of facts and figures.
 
 - **Continents** or **Countries** on the red cover colours in the map.
 - Tap a continent to fly there and see its countries.
@@ -11,7 +11,7 @@ An illustrated world map for primary school, made for smart boards and iPads. Ye
 
 ## Years 4–6
 
-Tap **Years 4–6** on the cover. The nine maps are income, population, climate, biomes, mountains and rivers, earthquakes, products, renewable energy and life expectancy.
+Tap **Years 4–6** on the cover. The ten maps are income, population, climate, biomes, mountains and rivers, earthquakes, tectonic plates, products, renewable energy and life expectancy.
 
 - Tap a colour in the key to show only those countries. **About this map** explains it, with questions to talk about and the source.
 - On the biomes map, tapping a colour also opens a page about that biome.
@@ -52,6 +52,10 @@ The capital line is left out for Israel and Palestine, because the status of Jer
 ## Credits
 
 Map animals: cut out of Pexels photographs by `tools/build-animals.py` (Pexels licence). Drawn animals, foods and some scenery: [OpenMoji](https://openmoji.org), CC BY-SA 4.0, recoloured. Pictures in `data/pictures.json` that use them are under the same licence. Borders: Natural Earth (public domain). Flags: flag-icons (MIT). Capitals and languages: mledoze/countries (ODbL). Fonts: Andika and IM Fell DW Pica (SIL Open Font Licence).
+
+## Tectonic plates and fact files
+
+`js/earth.js` holds the plates, plate boundaries, Ring of Fire, in-depth fact files and key vocabulary. `tools/build-tectonics.py` makes `data/tectonics.json`, and `tools/build-plates.mjs` draws the ready-made world pictures. Volcano photos are in `photos/volcanoes/`.
 
 ## Luggage labels (`labels/`)
 
