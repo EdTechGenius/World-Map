@@ -240,3 +240,7 @@ h1,h2,h3{font-family:Fell,Georgia,serif;font-weight:400;line-height:1.05;margin:
 .mix{font-size:19px}.mix h4{margin:10px 0 4px;font-size:19px}.mix p{display:flex;align-items:center;gap:10px;margin:0;padding:4px 0}.mix b{margin-left:auto}.mix i,.sources i{flex:none;width:26px;height:22px;border:1.500px solid var(--ink)}
 .sorts{display:grid;grid-template-columns:1fr 1fr;gap:26px}.sources{list-style:none;padding:0!important;display:grid;gap:10px;font-size:18px}.sources li{display:flex;gap:10px}.sources i{margin-top:4px}
 @media (max-width:900px){.sorts{grid-template-columns:1fr;gap:0}}
+.coins{display:flex;border:2px solid var(--ink);border-radius:4px;overflow:hidden;flex:none}.coins button{min-height:42px;padding:2px 12px;border:0;background:#fff;font-size:16px;font-weight:700}.coins button+button{border-left:2px solid var(--ink)}.coins [aria-pressed=true]{background:var(--gold)}
+#key:has(.coins) h2{flex-basis:40%}
+@media (max-width:900px){.coins button{min-height:36px;font-size:14px;padding:0 8px}}
+@media (min-width:901px) and (max-width:1100px){.has-card #key:has(.coins) h2{flex-basis:100%;font-size:21px}.has-card #key .coins button,.has-card #key [data-explain]{padding:0 7px;font-size:14px}.has-card .bands{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;width:100%}.has-card .bands>*{flex:none}}

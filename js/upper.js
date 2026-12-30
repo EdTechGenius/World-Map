@@ -2,11 +2,12 @@
 // bands: [label, the smallest value that belongs in it]. ramp: light means less, dark means more.
 const THEMES = {
   income: { name: 'Income', slug: 'income', ask: 'What is the average income per person?', one: 'Average income per person',
-    bands: [['Under $1,500', 0], ['$1,500 to $5,000', 1500], ['$5,000 to $15,000', 5000], ['$15,000 to $40,000', 15000], ['Over $40,000', 40000]], ramp: ['#e3ecb4', '#b3cf7c', '#79a94f', '#467c39', '#1f4f2b'],
-    about: 'Imagine adding up everything a country earns in a year, then sharing it out equally between all its people. That is the average income per person. It is measured in US dollars, so that countries can be compared.',
+    bands: [['Under $1,500', 0, 0], ['$1,500 to $4,500', 1500, 1300], ['$4,500 to $11,000', 4500, 4000], ['$11,000 to $40,000', 11000, 10000], ['Over $40,000', 40000, 35000]],
+    euros: ['Under €1,300', '€1,300 to €4,000', '€4,000 to €10,000', '€10,000 to €35,000', 'Over €35,000'], ramp: ['#e3ecb4', '#b3cf7c', '#79a94f', '#467c39', '#1f4f2b'],
+    about: 'Imagine adding up everything a country earns in a year, then sharing it out equally between all its people. That is the average income per person.',
     care: 'It is only an average. Every country has people with a lot of money and people with very little. Things also cost more in some countries than in others.',
     talk: ['Which continent has the most dark countries? Which has the most light ones?', 'Why might a country with lots of oil have a high income?', 'What can’t this map tell us about people’s lives?'],
-    source: 'World Bank: gross national income (GNI) per person, Atlas method' },
+    source: 'World Bank: gross national income (GNI) per person, Atlas method, and its yearly exchange rate' },
   people: { name: 'Population', slug: 'population', ask: 'How many people live in each country?', one: 'Population',
     bands: [['Under 1 million', 0], ['1 to 10 million', 1e6], ['10 to 50 million', 1e7], ['50 to 200 million', 5e7], ['Over 200 million', 2e8]], ramp: ['#f8dcb8', '#eeb189', '#d97f58', '#ad4a30', '#702318'],
     about: 'Population means the number of people who live in a place.',

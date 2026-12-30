@@ -55,7 +55,8 @@ for i in ids:
     if i in life: r['life'] = [round(life[i][1], 1), life[i][0]]
     elif i in ulife: r['life'] = [round(ulife[i], 1), ly]
     if r: land[i] = r
-world = {'income': [round(inc['WLD'][1]), inc['WLD'][0]], 'people': [round(pop['WLD'][1]), pop['WLD'][0]], 'life': [round(life['WLD'][1], 1), life['WLD'][0]]}
+rate = bank('PA.NUS.FCRF')['EMU']                 # euros for one US dollar, the average for the year
+world = {'euro': [round(rate[1], 6), rate[0]], 'income': [round(inc['WLD'][1]), inc['WLD'][0]], 'people': [round(pop['WLD'][1]), pop['WLD'][0]], 'life': [round(life['WLD'][1], 1), life['WLD'][0]]}
 
 # electricity: water, wind, sun, other renewable (plants, waste, underground heat), nuclear, coal, gas, oil, as shares of all that a country generates
 latest = {}
@@ -172,6 +173,12 @@ where = [[i for i, v in sorted(size.items(), key=lambda t: -t[1][b])[:6] if v[b]
 
 json.dump({'land': land, 'world': world, 'make': make, 'rivers': big, 'streams': small, 'lakes': lakes, 'ranges': ranges, 'climateBox': BOX, 'quakes': [int(round(v)) for x, y, q in zip(qx, qy, quakes) for v in (x, y, q[2] * 10)], 'biomes': {'share': [int(round(v)) for v in 100 * total / total.sum()], 'where': where}}, open(f'{ROOT}/data/upper.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 real = [p['id'] for p in places if p['real']]
+bands = re.search(r'income: \{.*?bands: (\[\[.*?\]\])', open(f'{ROOT}/js/upper.js').read(), re.S).group(1)
+for d, e in re.findall(r', (\d+), (\d+)\]', bands):   # the groups must hold the same countries in dollars and in euros, also after rounding
+    d, e = int(d), int(e)
+    for i, r in land.items():
+        v = r.get('income', [0])[0]
+        if len({sig(v, 3) >= d, v >= d, v * rate[1] >= e, sig(v * rate[1], 3) >= e}) > 1: print('CHECK the income groups in js/upper.js:', i, 'changes group at', d, e)
 print('electricity', world['energy'], world['mix'], {i: (land[i]['energy'], land[i]['mix']) for i in ('CYP', 'ISL', 'NOR', 'GBR', 'KEN')})
 for k in ('income', 'people', 'life', 'energy', 'climate', 'biomes', 'quakes'): print(k, 'no data for', [i for i in real if k not in land.get(i, {})])
 for i in ('CYP', 'EGY', 'KEN', 'GBR', 'RUS', 'BRA', 'IND'): print(i, land[i])
