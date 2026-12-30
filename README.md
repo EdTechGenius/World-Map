@@ -1,6 +1,6 @@
 # Our world atlas
 
-An illustrated world map for lower primary (years 1–3), made for smart boards and iPads.
+An illustrated world map for primary school, made for smart boards and iPads. Years 1–3 have pictures and a game; years 4–6 have six maps of facts and figures.
 
 - **Continents** or **Countries** on the red cover colours in the map.
 - Tap a continent to fly there and see its countries.
@@ -9,9 +9,20 @@ An illustrated world map for lower primary (years 1–3), made for smart boards 
 - **Can you find…?** is a game for the whole class: five continents, countries or animals to find. The animals are in `HOMES` in `js/content.js`; each comes from one continent only.
 - Every page has its own link, for example `#africa` or `#cyprus`.
 
+## Years 4–6
+
+Tap **Years 4–6** on the cover. The six maps are income, population, climate, mountains and rivers, products and life expectancy.
+
+- Tap a colour in the key to show only those countries. **About this map** explains it, with questions to talk about and the source.
+- Tap a country for its page, and **Compare with another country** to see two side by side.
+- **Globe lines** shows the Equator, the Tropics, the polar circles and the Prime Meridian.
+- Each map has its own link, for example `#climate` or `#income/cyprus`.
+
+The words are in `js/upper.js`. The figures are in `data/upper.json`, which is made from the sources, never typed in: run `python3 tools/build-upper.py FOLDER` with an empty folder (plus `koppen.png`, see the top of that file) once a year to bring them up to date, then `npm run plates`. Figures older than 2021 are shown as "No data". The World Bank's income figure for Cyprus covers the area controlled by the Republic of Cyprus; its population figure covers the whole island.
+
 ## Changing the words
 
-All the text is in `js/content.js`, one line per country. Edit it and reload the page.
+The text for years 1–3 is in `js/content.js`, one line per country. Edit it and reload the page.
 
 ## Running it
 

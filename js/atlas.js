@@ -18,6 +18,7 @@ const WORLD = [-106000, -57500, 104000, 57000];
 const VIEWS = { af: box(-19, -36, 53, 38), eu: box(-13, 33.5, 45, 71), as: box(36, -10, 142, 62), na: [-90000, -57000, -17000, -5000], sa: box(-83, -56, -34, 13), oc: box(112, -48, 182, 3), an: [-80000, 41000, 76000, 57500] };
 
 let places = [], byId = {}, units = [], ready = false;
+let upper = null, U = null, chart = null;       // years 4 to 6: which map is showing, its figures, and the climate picture
 let quest = null;                             // the game, while it is being played
 let mode = '', cont = '', here = '';          // what is lit, which continent, which country
 let cam = { x: 0, y: 0, w: 220000 }, flight = null, dirty = true, W = 1, H = 1, dpr = 1;
@@ -34,7 +35,7 @@ const pic = (name, px = 320) => {               // drawings are turned into bitm
 const roomy = () => innerWidth > 900;
 const frame = (b, pad = .1, open = !$('card').hidden) => {     // centre a box in the part of the map the card leaves free
   const right = open && roomy() ? Math.max(340, Math.min(520, W * .31)) + 40 : 0, bottom = open ? roomy() ? 66 : H * .54 + 28 : 0; // clear of the page (its size is set in atlas.css), and of the zoom buttons
-  const above = quest ? $('quest').offsetHeight + 26 : 0, below = quest ? 66 : bottom;
+  const above = quest || upper ? $(quest ? 'quest' : 'key').offsetHeight + 26 : 0, below = quest ? 66 : bottom;
   const fw = W - right - 40, fh = H - below - above - 40, bw = (b[2] - b[0]) * (1 + pad * 2), bh = (b[3] - b[1]) * (1 + pad * 2);
   const k = Math.min(fw / bw, fh / bh);
   return { x: (b[0] + b[2]) / 2 + right / 2 / k, y: (b[1] + b[3]) / 2 + (below - above) / 2 / k, w: W / k };
@@ -63,10 +64,10 @@ let stale = false, nudged = 0, rest = 0;
 const ease = f => .5 - Math.cos(Math.PI * f) / 2;
 const shift = (v, c) => { const k = W / c.w; return `translate(${((v.x - c.x) * k).toFixed(2)}px,${((v.y - c.y) * k).toFixed(2)}px) scale(${(v.w / c.w).toFixed(5)})`; };
 const calmDown = () => { for (const e of [globe, front, back, life]) { e.getAnimations().forEach(x => x.cancel()); e.style.transform = ''; } };
-const scene = () => ({ here, cont, mode });
+const scene = () => ({ here, cont, mode, up: upper && { ...upper } });
 // Ready-made pictures of the whole world and of every continent, from tools/build-plates.mjs
 const plates = {}, plateOf = (q, v) => {
-  const p = q.here ? null : plates[q.cont || 'world' + (q.mode && '-' + q.mode)]; if (!p) return null; const h = v.w * H / W, [x0, y0, x1, y1] = p.box;
+  const p = q.here ? null : q.up ? (q.cont || q.up.band >= 0 || q.up.spot || q.up.pair || q.up.lines !== /climate|physical/.test(q.mode) ? null : plates['world-' + q.mode]) : plates[q.cont || 'world' + (q.mode && '-' + q.mode)]; if (!p) return null; const h = v.w * H / W, [x0, y0, x1, y1] = p.box;
   return !q.cont || (v.x - v.w / 2 >= x0 && v.x + v.w / 2 <= x1 && v.y - h / 2 >= y0 && v.y + h / 2 <= y1) ? p : null; // round the world there is only sea
 };
 const usePlate = (canvas, p, v) => {
@@ -74,7 +75,7 @@ const usePlate = (canvas, p, v) => {
   c.drawImage(p.img, (x0 - v.x) * k + canvas.width / 2, (y0 - v.y) * k + canvas.height / 2, (x1 - x0) * k, (y1 - y0) * k); feather(c, canvas.width, canvas.height); canvas.view = { ...v };
   canvas.soft = k * (x1 - x0) / p.img.naturalWidth; // how far the picture had to be stretched
 };
-const dress = () => { const p = plates['world' + (mode && '-' + mode)]; if (p && p.img.complete && globe.from !== p) { usePlate(globe, p, frame(WORLD, 0, false)); globe.from = p; } }; // the whole world lies underneath
+const dress = () => { const p = plates['world' + (mode && '-' + mode)] || plates.world; if (p && p.img.complete && globe.from !== p) { usePlate(globe, p, frame(WORLD, 0, false)); globe.from = p; } }; // the whole world lies underneath
 let job = null;
 const chore = () => {                       // while nobody is touching the map: redraw a stretched picture sharply, one small slice at a time
   if (retier) { retier = false; return size(); }
@@ -130,7 +131,8 @@ const clock = f => {
 };
 
 /* ---------- colour ---------- */
-const wanted = (u, { here, cont, mode } = scene()) => {
+const wanted = (u, { here, cont, mode, up } = scene()) => {
+  if (up) return shade(u, up);
   if (here) return u.p.id === here ? u.tint : u.cont === cont || u.p.cont === cont ? u.pale : FADED;
   if (cont) return u.cont !== cont ? FADED : cont === 'an' ? u.lit : u.tint;
   return mode === 'continents' ? u.lit : mode === 'countries' ? u.tint : PAPER;
@@ -166,24 +168,27 @@ const drawLand = function* (q, slice) {
   const M = () => g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - cam.x * k), dpr * (H / 2 - cam.y * k));
   M(); g.lineJoin = 'round';
   for (const [w, c] of [[30, '#88cbcb'], [18, '#9dd6d3'], [8, '#bfe6df']]) { g.lineWidth = w / k; g.strokeStyle = c; for (const p of seen) { g.stroke(k > (w > 8 ? .06 : .021) ? p.hiP : p.loP); if (tired(p)) yield; } }
-  const lift = q.here && byId[q.here];
+  const lifts = [q.here, q.up?.pair].filter(Boolean).map(id => byId[id]), lift = lifts[0], theme = q.up?.theme;
   const paint = (p, up) => {
     const near = close || up, path = near ? p.hiP : p.loP;   // the chosen country always gets its best coastline
     // Around the chosen country: one clean ink line, with inlets too narrow to see filled in, like a puzzle piece
     if (up) { g.lineWidth = 9 / k; g.strokeStyle = INK; g.stroke(path); }
-    for (const u of p.units) { const part = u.whole ? path : near ? u.hiP : u.loP; g.fillStyle = css(tone(u)); if (up) { g.lineWidth = 4.5 / k; g.strokeStyle = g.fillStyle; g.stroke(part); } g.fill(part); }
+    for (const u of p.units) { const part = u.whole ? path : near ? u.hiP : u.loP; g.fillStyle = css(tone(u)); if (up) { g.lineWidth = 4.5 / k; g.strokeStyle = g.fillStyle; g.stroke(part); } g.fill(part); if (tone(u) === NODATA) { g.fillStyle = hatch; hatch.setTransform(new DOMMatrix().scale(1 / k)); g.fill(part); } }
+    if (theme === 'climate') tintClimate(p, path, q.up.band);
     g.fillStyle = grain; g.fill(path);
-    if (close || (p.full[2] - p.full[0]) * k > 60) {   // darker wash just inside the border, as if tinted by hand
+    if (theme !== 'climate' && (close || (p.full[2] - p.full[0]) * k > 60)) {   // darker wash just inside the border, as if tinted by hand
       g.save(); g.clip(path); g.lineWidth = (up ? 26 : 13) / k; g.strokeStyle = css(tone(p.units[0]).map(v => v * .8), .38); g.stroke(path); g.restore();
     }
     if (up) { g.lineWidth = .9 / k; g.strokeStyle = css(tone(p.units[0]).map(v => v * .62), .55); } else { g.lineWidth = (close ? 1.3 : .8) / k; g.strokeStyle = INK; }
     g.stroke(path);
   };
-  for (const p of seen) if (p !== lift) { paint(p); if (tired(p)) yield; }
-  if (lift) { g.save(); g.shadowColor = '#17424d99'; g.shadowBlur = 18 * dpr; g.shadowOffsetY = 9 * dpr; g.fillStyle = '#fff'; g.fill(lift.hiP); g.restore(); paint(lift, true); }
+  for (const p of seen) if (!lifts.includes(p)) { paint(p); if (tired(p)) yield; }
+  if (theme === 'physical') physical(k, q.up.spot);
+  for (const lift of lifts) { g.save(); g.shadowColor = '#17424d99'; g.shadowBlur = 18 * dpr; g.shadowOffsetY = 9 * dpr; g.fillStyle = '#fff'; g.fill(lift.hiP); g.restore(); paint(lift, true); if (theme === 'physical') { g.save(); g.clip(lift.hiP); physical(k, q.up.spot); g.restore(); } }
+  if (q.up?.lines) globeLines(k);
   const s = Math.max(6, Math.min(26, 900 * k)) * (W < 700 ? .75 : 1);
   g.strokeStyle = INK; g.lineCap = 'round'; g.globalAlpha = lift ? .55 : .9;
-  for (const [kind, x, y] of RELIEFS) { const [sx, sy] = scr(x, y); if (sx < -30 || sy < -30 || sx > W + 30 || sy > H + 30) continue; g.setTransform(dpr, 0, 0, dpr, dpr * sx, dpr * sy); g.lineWidth = Math.max(.7, s / 14); relief[kind](g, s); }
+  for (const [kind, x, y] of theme ? [] : RELIEFS) { const [sx, sy] = scr(x, y); if (sx < -30 || sy < -30 || sx > W + 30 || sy > H + 30) continue; g.setTransform(dpr, 0, 0, dpr, dpr * sx, dpr * sy); g.lineWidth = Math.max(.7, s / 14); relief[kind](g, s); }
   // the edges fade away, so that no square shows while the map moves; they lie outside the screen once it has landed
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; if (!q.plain) feather(g, W, H);
 };
@@ -210,8 +215,8 @@ const drawLife = t => {
   const edge = $('card').hidden || !roomy() ? W : $('card').offsetLeft, taken = [], big = Math.max(.8, Math.min(1.5, W / 1250));
   const free = (x, y, w, h) => { if (x < 14 || y < 14 || x + w > edge - 14 || y + h > H - 14) return false; for (const r of taken) if (x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]) return false; taken.push([x, y, w, h]); return true; };
   const small = Math.max(16, 17 * big);
-  if (!here) for (const [s, x, y] of SEANAMES) { const [sx, sy] = scr(x, y), px = Math.min(34, Math.max(W < 700 ? 11 : 17, 2100 * k)); if (sx > 90 && sx < edge - 90 && sy > 24 && sy < H - 24) text(s, sx, sy, px, { fell: 1, it: 1, c: '#1f5f6b' }); }
-  if (!cont && !here && W > 600) {
+  if (!here) for (const [s, x, y] of upper && !cont ? [] : SEANAMES) { const [sx, sy] = scr(x, y), px = Math.min(34, Math.max(W < 700 ? 11 : 17, 2100 * k)); if (sx > 90 && sx < edge - 90 && sy > 24 && sy < H - 24) text(s, sx, sy, px, { fell: 1, it: 1, c: '#1f5f6b' }); }
+  if (!cont && !here && !upper && W > 600) {
     const still = calm.matches, p = ((still ? 20000 : t) / 90000) % 1, [x, y] = project(-60 + 44 * p, 40 - 6 * Math.sin(p * 6)), [sx, sy] = scr(x, y), bob = still ? 0 : Math.sin(t / 700) * 1.5, z = 20 * big;
     a.save(); a.translate(sx, sy + bob); a.rotate(still ? 0 : Math.sin(t / 900) * .05); a.lineWidth = 1.3; a.strokeStyle = INK; a.lineJoin = 'round';
     a.fillStyle = '#fff8e8'; for (const [dx, h] of [[-.45, .95], [.3, 1.2]]) { a.beginPath(); a.moveTo(dx * z, -h * z); a.quadraticCurveTo((dx + .75) * z, -.55 * z, dx * z, -.1 * z); a.closePath(); a.fill(); a.stroke(); }
@@ -226,6 +231,7 @@ const drawLife = t => {
     text('N', 0, -rr - 11, 17 * big, { fell: 1 }); a.restore();
   } else whale = null;
   if (quest) return clues(k, big);
+  if (upper) return labels(k, big, free, taken, small);
   if (!cont && !here && mode === 'continents') for (const [id, c] of Object.entries(CONTINENTS)) {
     const [x, y] = scr(...c.at), px = Math.max(17, Math.min(44, W / 42)) * (id === 'eu' || id === 'oc' ? .85 : 1), two = c.name.split(' ');
     a.font = `${px}px Fell`; const w = Math.max(...two.map(s => a.measureText(s).width)); taken.push([x - w / 2, y - px * two.length / 2, w, px * two.length]);
@@ -274,32 +280,32 @@ const loop = t => {
     if (q >= 1 && f.fade && (f.fade.playState === 'finished' || f.fade.currentTime >= f.fade.effect.getComputedTiming().endTime)) { land(true); showLife(); }
   } else if (nudged) { if (dirty) { dirty = false; follow(); } if (!fingers.size && t - nudged > 180) settle(); }
   else if (stale) fly({ ...cam });
-  else if (dirty || (!cont && !here && !calm.matches && t - lifeAt > (t < spout ? 30 : 110))) { dirty = false; lifeAt = t; drawLife(t); }
+  else if (dirty || (!cont && !here && !upper && !calm.matches && t - lifeAt > (t < spout ? 30 : 110))) { dirty = false; lifeAt = t; drawLife(t); }
   else if (!fingers.size && t - rest > 900 && t - choreAt > choreFor * 2) { choreAt = t; chore(); requestAnimationFrame(() => choreFor = performance.now() - t); } // with rests, so that a tap is never kept waiting
 };
 const size = () => { const r = $('map').getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt([2.6e6, 1.5e6, 9e5][tier] / W / H)); drop(); globe.from = null; for (const c of [globe, front, back, life]) { const o = c === life ? 1 : OVER; c.width = W * dpr * o; c.height = H * dpr * o; } globe.view = null; if (ready) { land(); cam = target(); settle(); } };
-const target = () => quest && quest.view && !quest.done ? quest.view() : here ? frame(grow(byId[here].box), quest ? .45 : .2) : cont ? frame(VIEWS[cont], .02) : frame(WORLD, 0);
+const target = () => upper ? aim() : quest && quest.view && !quest.done ? quest.view() : here ? frame(grow(byId[here].box), quest ? .45 : .2) : cont ? frame(VIEWS[cont], .02) : frame(WORLD, 0);
 const grow = b => { const min = 700, w = Math.max(min, b[2] - b[0]), h = Math.max(min * .7, b[3] - b[1]), x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; return [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; };
 
 /* ---------- going places ---------- */
 const go = (c, id, origin) => {
-  hush(); cont = c; here = id; if (!mode && c) mode = id ? 'countries' : 'continents';
-  card(); list(); $('home').hidden = !c; $('about-place').hidden = true; document.body.classList.toggle('has-card', !!c);
+  hush(); cont = c; here = id; if (upper && id !== '') upper.spot = ''; if (!mode && c) mode = id ? 'countries' : 'continents';
+  card(); list(); $('home').hidden = !c && !upper?.spot; $('about-place').hidden = true; document.body.classList.toggle('has-card', !$('card').hidden); if (upper) key();
   $('hint').hidden = !!c; if (!c) hint();
   recolour(); fly(target());
-  const h = id ? slug(byId[id].name) : c ? CONTINENTS[c].slug : ''; try { if (location.hash.slice(1) !== h) location.hash = h; } catch {}
+  const h = upper ? address() : id ? slug(byId[id].name) : c ? CONTINENTS[c].slug : ''; try { if (location.hash.slice(1) !== h) location.hash = h; } catch {}
 };
 let shutting = false;
 // The page can be put away to leave the whole map clear, and brought back. Choosing any place opens it again.
 const page = open => {
   const at = cont + here, el = $('card');
   if (!open && !calm.matches && !shutting) { shutting = true; const f = el.animate([{ transform: 'none', opacity: 1 }, { transform: 'perspective(1600px) rotateX(-70deg)', opacity: 0 }], { duration: 230, easing: 'ease-in' }); f.onfinish = () => { if (at === cont + here) page(false); shutting = false; }; return; }
-  hush(); if (open && el.hidden && !calm.matches) dressCard(true); el.hidden = !open; $('about-place').hidden = open; $('about-place').textContent = `About ${here ? byId[here].name : CONTINENTS[cont].name}`;
+  hush(); if (open && el.hidden && !calm.matches) dressCard(true); el.hidden = !open; $('about-place').hidden = open; $('about-place').textContent = `About ${upper?.spot ? spotOf(upper.spot)[1][0] : here ? byId[here].name : CONTINENTS[cont].name}`;
   document.body.classList.toggle('has-card', open); fly(target()); (open ? $('card') : $('about-place')).focus({ preventScroll: true });
 };
 const visit = id => go(byId[id].id === 'RUS' && cont === 'as' ? 'as' : byId[id].cont, id);
 const light = m => { mode = m; if (cont || here) go('', ''); else { recolour(); list(); hint(); } };
-const hint = () => { $('hint').textContent = mode === 'continents' ? 'Tap a continent' : mode === 'countries' ? 'Tap a country' : 'Tap Continents or Countries to colour the map'; };
+const hint = () => { if (upper) { $('hint').hidden = true; return; } $('hint').textContent = mode === 'continents' ? 'Tap a continent' : mode === 'countries' ? 'Tap a country' : 'Tap Continents or Countries to colour the map'; };
 
 /* ---------- the red cover ---------- */
 const shape = id => { const b = id === 'an' ? [-90000, 40000, 90000, 58000] : id === 'oc' ? box(112, -48, 180, 0) : id === 'na' ? [-92000, -56000, -20000, -10000] : id === 'as' ? box(26, -11, 175, 78) : VIEWS[id], z = Math.max(b[2] - b[0], (b[3] - b[1]) * 1.150);
@@ -308,6 +314,7 @@ const flag = p => { const i = codes.indexOf(p.a2); return i < 0 ? '' : `<span cl
 const byName = Object.keys(CONTINENTS).sort((x, y) => CONTINENTS[x].name.localeCompare(CONTINENTS[y].name));
 let listed = '';
 const list = () => {
+  if (upper) return ranking();
   $('mode-continents').setAttribute('aria-pressed', mode === 'continents'); $('mode-countries').setAttribute('aria-pressed', mode === 'countries');
   if (listed !== mode) {
     listed = mode;
@@ -325,6 +332,7 @@ const facts = rows => `<dl class="facts">${rows.filter(r => r[1]).map(([t, d]) =
 const plate = (kind, name, img, say) => `<button class="plate" data-look="${img}" data-name="${esc(name)}" data-say="${esc(say)}"><img src="${art(img)}" alt="${esc(name)}">${kind ? `<i>${kind}</i>` : ''}<b>${esc(name)}</b><small>${esc(say)}</small></button>`;
 let speech = '';
 const card = () => {
+  if (upper) return study();
   const el = $('card'), fresh = el.hidden || el.classList.contains('blank'); if (!cont) { el.hidden = true; $('fold').hidden = true; return; }
   const c = CONTINENTS[cont], top = back => `<div class="top"><button data-back>${back}</button>${'speechSynthesis' in window ? '<button data-read>Read to me</button>' : ''}<button data-shut aria-label="Close this page"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>`;
   if (here) {
@@ -378,6 +386,7 @@ const tap = (x, y) => {
   if (!calm.matches) { const o = $('ripple'); o.style.left = x + 'px'; o.style.top = y + 'px'; o.animate([{ transform: 'scale(.15)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: 480, easing: 'ease-out' }); } // the tap is answered at once
   if (whale && Math.hypot(x - whale[0], y - whale[1]) < whale[2] * .6) { spout = performance.now() + 1600; return; }
   if (quest) return guess(x, y);
+  if (upper) return pick(x, y);
   const h = hit(x, y); if (!h) return; const o = unscr(x, y);
   if (h.c === 'an') return go('an', '', o);
   if (!cont && mode !== 'countries') return go(h.c, '', o);
@@ -403,21 +412,23 @@ touch.addEventListener('pointerup', up); touch.addEventListener('pointercancel',
 touch.addEventListener('wheel', e => { e.preventDefault(); if (flight) land(); cam = zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), ...spot(e)); steer(); }, { passive: false });
 $('in').onclick = () => fly(zoom(.55)); $('out').onclick = () => fly(zoom(1.8));
 $('home').onclick = () => { if (!quest) return go('', ''); $('home').hidden = true; fly(target()); }; $('about-place').onclick = () => page(true);
+$('home').addEventListener('click', () => { if (upper) { upper.zone = ''; upper.pair = ''; upper.picking = false; upper.spot = ''; } }, true);
 $('mode-continents').onclick = () => light('continents'); $('mode-countries').onclick = () => light('countries');
-$('list').onclick = e => { const b = e.target.closest('button'); if (b) b.dataset.c ? go(b.dataset.c, '') : visit(b.dataset.p); };
+$('list').onclick = e => { const b = e.target.closest('button'); if (b && upper) b.dataset.s ? showSpot(b.dataset.s) : choosePlace(b.dataset.p); else if (b) b.dataset.c ? go(b.dataset.c, '') : visit(b.dataset.p); };
 let last = '';
 $('surprise').onclick = () => { const l = ORDER.filter(i => i !== here && i !== last), id = l[Math.random() * l.length | 0]; last = id; mode = 'countries'; visit(id); };
 $('card').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (upper && cardTap(b)) return;
   if ('back' in b.dataset) here ? go(cont, '') : go('', ''); else if ('shut' in b.dataset) page(false); else if ('read' in b.dataset) read(); else if (b.dataset.p) visit(b.dataset.p);
   else if (b.dataset.look) { $('look-img').src = art(b.dataset.look); $('look-img').alt = $('look-name').textContent = b.dataset.name; $('look-text').textContent = b.dataset.say; $('look').classList.toggle('scene', b.dataset.look.startsWith('place-')); $('look').classList.toggle('photo', b.dataset.look.startsWith('photos/')); $('look').showModal(); }
 };
 $('credits').onclick = () => { $('speed').textContent = `Speed check: ${pace ? Math.round(pace) + ' pictures a second' : 'zoom once, then look again'}. Screen ${innerWidth} × ${innerHeight}, scale ${devicePixelRatio}, level ${tier + 1}.`; $('about').showModal(); }; $('about').onclick = () => $('about').close();
 $('look').onclick = e => { if (e.target === $('look') || e.target === $('look-close')) $('look').close(); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && quest && !$('play').open) return stop(); if (e.key === 'Escape' && !quest && !$('play').open && !$('look').open && !$('about').open && cont) here ? go(cont, '') : go('', ''); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && quest && !$('play').open) return stop(); if (e.key === 'Escape' && !quest && !$('play').open && !$('look').open && !$('about').open && !$('explain').open && (cont || upper?.spot)) upper ? back4() : here ? go(cont, '') : go('', ''); });
 if (document.fullscreenEnabled) { $('full').hidden = false; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); document.addEventListener('fullscreenchange', () => $('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'); }
-const fromHash = () => { const h = location.hash.slice(1); const c = Object.keys(CONTINENTS).find(i => CONTINENTS[i].slug === h), p = places.find(p => p.name && slug(p.name) === h); return c ? [c, ''] : p ? [p.cont, p.id] : ['', '']; };
-addEventListener('hashchange', () => { if (!ready || (quest && !location.hash.slice(1))) return; if (quest) { leave(); here = '?'; } const [c, i] = fromHash(); if (i !== here || (!i && c !== cont)) go(c, i); });
+const fromHash = () => { const [t, h = ''] = /\//.test(location.hash) || slugs[location.hash.slice(1)] ? location.hash.slice(1).split('/') : ['', location.hash.slice(1)]; wish = slugs[t] || ''; { const m = wish === 'physical' && h.match(/^(\w+)-(\w+)$/); spotWish = m && LANDFORMS[m[1]]?.[m[2]] ? m[2] : ''; } const c = Object.keys(CONTINENTS).find(i => CONTINENTS[i].slug === h), p = places.find(p => p.name && slug(p.name) === h); return c ? [c, ''] : p ? [p.cont, p.id] : ['', '']; };
+addEventListener('hashchange', () => { if (upper && location.hash.slice(1) === address()) return; if (!ready || (quest && !location.hash.slice(1))) return; if (quest) { leave(); here = '?'; } const [c, i] = fromHash(); if (wish) return enter(wish, c, i, spotWish); if (upper) { exit(); return go(c, i); } if (i !== here || (!i && c !== cont)) go(c, i); });
 
 /* ---------- can you find…? ---------- */
 // Five things to find. There is no clock and no losing: a wrong tap says what was tapped, and after two a ring closes in.
@@ -509,12 +520,193 @@ $('play').onclick = e => {
   if (b.dataset.game) begin(b.dataset.game); else if ('choose' in b.dataset) { $('play').close(); choose(); } else { $('play').close(); const s = b.dataset.see; if (s) CONTINENTS[s] ? go(s, '') : (mode = 'countries', visit(s)); }
 };
 
+/* ---------- years 4 to 6 ----------
+   Six maps of the same world. Each colours the countries by a figure in data/upper.json, or shows the climate, or the
+   mountains and rivers. The words are in js/upper.js. */
+const slugs = Object.fromEntries(Object.entries(THEMES).map(([k, t]) => [t.slug, k])), late = {}; let wish = '', spotWish = '';
+const NODATA = [222, 214, 198], LAND = [222, 230, 180];
+for (const t of Object.values(THEMES)) if (t.ramp) t.rgb = t.ramp.map(rgb);
+const hatch = (() => { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.strokeStyle = '#8a7c6a99'; x.lineWidth = 1.2; for (const o of [-8, 0, 8]) { x.beginPath(); x.moveTo(o - 1, 9); x.lineTo(o + 9, -1); x.stroke(); } return g.createPattern(c, 'repeat'); })();
+const figure = (id, up = upper) => up.theme === 'make' ? id === 'ATA' ? undefined : U.make[up.good].share[id] ?? (up.good === 'factory' ? undefined : 0) : U.land[id]?.[up.theme]?.[0];
+const bandOf = (id, up = upper) => { const v = figure(id, up), b = THEMES[up.theme].bands; if (v === undefined) return -1; let i = b.length - 1; while (i && v < b[i][1]) i--; return i; };
+const shade = (u, up) => {
+  const t = THEMES[up.theme]; if (up.theme === 'physical') return u.p.cont === 'an' ? [240, 243, 238] : LAND; if (up.theme === 'climate') return PAPER;
+  const b = bandOf(u.p.id, up); return b < 0 ? NODATA : up.band >= 0 && up.band !== b ? PAPER : t.rgb[b];
+};
+const CLIMATES = ['#2f8a57', '#f3d068', '#e98f73', '#6a78b8', '#f3f6fa'];
+// The climate picture is cut to each country's own coast. With one zone chosen, the others turn to paper.
+const only = {}, tintClimate = (p, path, band) => {
+  if (!chart?.naturalWidth) return; let img = chart;
+  if (band >= 0) img = only[band] ||= (() => { const c = document.createElement('canvas'); c.width = chart.naturalWidth / 2; c.height = chart.naturalHeight / 2; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(chart, 0, 0, c.width, c.height); const d = x.getImageData(0, 0, c.width, c.height), t = rgb(CLIMATES[band]); for (let i = 0; i < d.data.length; i += 4) if (Math.abs(d.data[i] - t[0]) + Math.abs(d.data[i + 1] - t[1]) + Math.abs(d.data[i + 2] - t[2]) > 12) d.data[i + 3] = 0; x.putImageData(d, 0, 0); return c; })();
+  const [X0, Y0, X1, Y1] = U.climateBox, iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, kx = iw / (X1 - X0), ky = ih / (Y1 - Y0), [x0, y0, x1, y1] = p.full;
+  const sx = Math.max(0, Math.floor((x0 - X0) * kx) - 1), sy = Math.max(0, Math.floor((y0 - Y0) * ky) - 1), sw = Math.min(iw, Math.ceil((x1 - X0) * kx) + 1) - sx, sh = Math.min(ih, Math.ceil((y1 - Y0) * ky) + 1) - sy; if (sw < 1 || sh < 1) return;
+  g.save(); g.clip(path); g.imageSmoothingQuality = 'medium'; g.drawImage(img, sx, sy, sw, sh, X0 + sx / kx, Y0 + sy / ky, sw / kx, sh / ky); g.restore();
+};
+let shapes = null;
+const physical = (k, spot) => {
+  shapes ||= { ranges: new Path2D(U.ranges), streams: new Path2D(U.streams), lakes: new Path2D(U.lakes), rivers: Object.fromEntries(Object.entries(U.rivers).map(([n, d]) => [n, new Path2D(d)])), coast: units.reduce((p, u) => (p.addPath(u.loP), p), new Path2D()) };
+  g.save(); g.clip(shapes.coast); g.fillStyle = '#a8794a80'; g.fill(shapes.ranges); g.restore();
+  g.lineCap = 'round'; const w = Math.max(1.6, Math.min(5, 150 * k));
+  if (k > .012) { g.lineWidth = Math.min(2, w * .4) / k; g.strokeStyle = '#4b93b8'; g.stroke(shapes.streams); }
+  g.fillStyle = '#8fd0d2'; g.fill(shapes.lakes); g.lineWidth = .8 / k; g.strokeStyle = INK; g.stroke(shapes.lakes);
+  for (const [n, r] of Object.entries(shapes.rivers)) { const on = n === spot; if (on) { g.lineWidth = (w + 7) / k; g.strokeStyle = '#fff8e8'; g.stroke(r); } g.lineWidth = (on ? w + 2.5 : w) / k; g.strokeStyle = '#1f6f9c'; g.stroke(r); }
+};
+const globeLines = k => {
+  for (const [name, lat] of GLOBE) { g.beginPath(); for (let l = -169; l <= 191; l += 4) g.lineTo(...project(l, lat)); g.lineWidth = (name === 'Equator' ? 3 : 2) / k; g.strokeStyle = '#b83a2e'; g.setLineDash(name === 'Equator' ? [] : [10 / k, 7 / k]); g.stroke(); }
+  g.beginPath(); for (let l = -85; l <= 85; l += 5) g.lineTo(...project(0, l)); g.lineWidth = 2 / k; g.setLineDash([3 / k, 6 / k]); g.stroke(); g.setLineDash([]);
+};
+const SPOTS = Object.entries(LANDFORMS).flatMap(([kind, l]) => Object.entries(l).map(([id, f]) => ({ id, kind, f, at: project(f[1], f[2]) })));
+const spotOf = id => { const s = SPOTS.find(s => s.id === id); return s && [s.kind, s.f, s.at]; };
+let marks = [];
+const labels = (k, big, free, taken, small) => {
+  marks = []; const zoomed = cont || here || upper.spot, chosen = [here, upper.pair].filter(Boolean); for (const p of places) p.shown = 0;
+  if (upper.lines) { for (const [name, lat] of GLOBE) { a.font = `700 ${small}px Andika`; const y = scr(...project(11, lat))[1], w = a.measureText(name).width + 10, x = scr(...project(-150, lat))[0], X = Math.max(w / 2 + 22, Math.min(W - w / 2 - 22, x)); if (free(X - w / 2, y - small * .7, w, small * 1.4)) text(name, X, y, small, { bold: 1, c: '#8f2a22', halo: '#fff8e8' }); }
+    const [x, y] = scr(...project(0, -48)), y1 = Math.max(110, Math.min(H - 40, y)), lon = 0; let X = x; for (let l = -80; l <= 80; l += 4) { const q = scr(...project(lon, l)); if (Math.abs(q[1] - y1) < 60) X = q[0]; } a.font = `700 ${small}px Andika`; const w = a.measureText('Prime Meridian').width; if (X > w / 2 && X < W - w / 2 && free(X - w / 2, y1 - small * .7, w, small * 1.4)) text('Prime Meridian', X, y1, small, { bold: 1, c: '#8f2a22', halo: '#fff8e8' }); }
+  for (const id of chosen) { const p = byId[id], [x, y] = scr(...p.at), px = small * 1.7; a.font = `700 ${px}px Andika`; const w = a.measureText(p.name).width, wide = (p.box[2] - p.box[0]) * k > 60, Y = wide ? y : y + px; if (!wide) { a.beginPath(); a.arc(x, y, 9 * big, 0, 7); a.lineWidth = 4; a.strokeStyle = '#b83a2e'; a.stroke(); } taken.push([x - w / 2, Y - px * .6, w, px * 1.2]); text(p.name, x, Y, px, { bold: 1, halo: '#fff8e8' }); p.shown = 1; }
+  if (upper.theme === 'physical') {
+    const order = { mountain: 1, volcano: 2, river: 3, range: 0 }, s = 11 * big, near = ({ at }) => { const [x, y] = scr(...at); return x > 10 && y > 10 && x < W - 10 && y < H - 10 ? [x, y] : null; };
+    for (const { id, kind, at } of SPOTS) { const q = near({ at }); if (!q || kind === 'river' || kind === 'range') continue; const [x, y] = q; a.beginPath(); a.moveTo(x - s, y + s * .7); a.lineTo(x, y - s); a.lineTo(x + s, y + s * .7); a.closePath(); a.fillStyle = kind === 'volcano' ? '#d8402c' : '#5b4636'; a.fill(); a.lineWidth = id === upper.spot ? 4 : 2; a.strokeStyle = '#fff8e8'; a.stroke(); taken.push([x - s, y - s, s * 2, s * 1.7]); marks.push([x, y, 24, id]); }
+    for (const { id, kind, f, at } of [...SPOTS].sort((p, q) => (q.id === upper.spot) - (p.id === upper.spot) || order[p.kind] - order[q.kind])) {
+      const [x, y] = scr(...at), me = id === upper.spot; if (x < 10 || y < 10 || x > W - 10 || y > H - 10) continue;
+      const px = me ? small * 1.5 : small * .95, o = { mountain: { bold: 1 }, volcano: { bold: 1, c: '#8f2a22' }, river: { it: 1, fell: 1, c: '#0f4f75' }, range: { fell: 1, c: '#5b3818' } }[kind], P = o.fell ? px * 1.25 : px, name = f[0].replace('River ', '');
+      a.font = `${o.it ? 'italic ' : ''}${o.bold ? '700 ' : ''}${P}px ${o.fell ? 'Fell' : 'Andika'}`; const w = a.measureText(name).width + 6, tries = kind === 'mountain' || kind === 'volcano' ? [[w / 2 + s + 2, 0], [-w / 2 - s - 2, 0], [0, s + P * .7], [0, -s - P * .7]] : [[0, 0], [0, P], [0, -P], [0, P * 1.9], [0, -P * 1.9], [w * .5, P], [-w * .5, -P]];
+      for (const [ox, oy] of tries) if (free(x + ox - w / 2, y + oy - P * .55, w, P * 1.1)) { text(name, x + ox, y + oy, P, { ...o, halo: '#fff8e8dd' }); marks.push([x + ox, y + oy, 0, id, w / 2 + 6, Math.max(20, P * .7)]); break; }
+    }
+  }
+  if (zoomed || upper.theme !== 'physical') {
+    if (!upper.spot) for (const p of places) if (p.name && p.cont !== 'an' && p.real && !chosen.includes(p.id) && (!cont || p.cont === cont || here)) {
+      const px = Math.max(p.box[2] - p.box[0], p.box[3] - p.box[1]) * k; if (px > 13) continue; const [x, y] = scr(...p.at); if (x < 0 || y < 0 || x > W || y > H) continue;
+      const r = zoomed ? 7 * big : W < 700 ? 2 : 3.5 * big; a.beginPath(); a.arc(x, y, r, 0, 7); const cl = U.land[p.id]?.climate; a.fillStyle = upper.theme === 'climate' ? cl ? CLIMATES[cl.indexOf(Math.max(...cl))] : css(NODATA) : css(wanted(p.units[0])); a.fill(); a.lineWidth = 1.8; a.strokeStyle = INK; a.stroke(); targets.push([x, y, zoomed ? 24 : 13, p, r + 3]);
+    }
+    for (const p of [...places].sort((p, q) => span(q) - span(p))) if (p.name && p.real && !p.shown && p.cont !== 'an') {
+      const [x, y] = scr(...p.at), px = (p.box[2] - p.box[0]) * k, tiny = Math.max(px, (p.box[3] - p.box[1]) * k) <= 13; a.font = `${small}px Andika`; const w = a.measureText(p.name).width; if (tiny ? !zoomed : px < w * (zoomed ? .7 : 1.05)) continue;
+      const Y = tiny ? y + small * 1.1 : y; if (free(x - w / 2, Y - small * .6, w, small * 1.2)) text(p.name, x, Y, small, { halo: '#fff8e8cc' });
+    }
+  }
+};
+const reach = d => { const n = d.match(/M[^M]*/g).flatMap(s => { let x = 0, y = 0; const v = s.match(/-?\d+/g).map(Number), o = []; for (let i = 0; i < v.length; i += 2) { x += v[i]; y += v[i + 1]; o.push([x, y]); } return o; }); return [Math.min(...n.map(p => p[0])), Math.min(...n.map(p => p[1])), Math.max(...n.map(p => p[0])), Math.max(...n.map(p => p[1]))]; };
+const aim = () => {
+  if (upper.spot) { const [kind, f, at] = spotOf(upper.spot), z = kind === 'range' ? f[6] * 700 : 7000; return frame(kind === 'river' ? reach(U.rivers[upper.spot]) : [at[0] - z, at[1] - z * .7, at[0] + z, at[1] + z * .7], .12); }
+  if (here && upper.pair) { const p = grow(byId[here].box), q = grow(byId[upper.pair].box); return frame([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])], .12); }
+  return here ? frame(grow(byId[here].box), .3) : cont ? frame(VIEWS[cont], .02) : frame(WORLD, 0);
+};
+const address = () => upper ? THEMES[upper.theme].slug + (upper.spot ? '/' + spotOf(upper.spot)[0] + '-' + upper.spot : here ? '/' + slug(byId[here].name) : cont ? '/' + CONTINENTS[cont].slug : '') : '';
+const money = v => '$' + (+v.toPrecision(3)).toLocaleString('en-GB'), count = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' billion' : n >= 1e6 ? +(n / 1e6).toPrecision(3) + ' million' : n >= 1e3 ? Math.round(n / 1e3) + ' thousand' : 'About ' + Math.round(n / 100) * 100;
+const share = v => v === undefined ? 'No data' : !v ? 'None, or almost none' : v < .1 ? 'Less than 0.1%' : (v < 10 ? +v.toFixed(1) : Math.round(v)) + '%';
+const mainClimate = id => { const c = U.land[id]?.climate; return c ? THEMES.climate.zones[c.indexOf(Math.max(...c))][0] : 'No data'; };
+const show = (id, theme = upper.theme) => { if (theme === 'climate') return mainClimate(id); if (theme === 'make') return share(figure(id)); const v = U.land[id]?.[theme]?.[0]; return v === undefined ? 'No data' : theme === 'income' ? money(v) : theme === 'people' ? count(v) : v + ' years'; };
+const nations = () => places.filter(p => p.real && p.name);
+const ranked = theme => nations().map(p => [theme === 'make' ? figure(p.id) : U.land[p.id]?.[theme]?.[0], p]).filter(r => r[0] !== undefined && (theme !== 'make' || r[0] > 0)).sort((p, q) => q[0] - p[0]);
+const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+let entering = 0;
+const enter = async (theme, c = '', id = '', spot = '') => {
+  const turn = ++entering;
+  if (!U) { $('hint').hidden = false; $('hint').textContent = 'Opening the Years 4–6 maps…';
+    try { const [data] = await Promise.all([fetch('data/upper.json').then(r => { if (!r.ok) throw 0; return r.json(); }), new Promise(ok => { const im = new Image(); im.onload = im.onerror = () => ok(chart = im); im.src = 'data/climate.webp'; })]); U = data; }
+    catch { $('hint').textContent = 'The maps did not load. Check the internet and try again.'; return; }
+    for (const n in late) { const img = new Image(); img.src = `data/plates/${n}.webp`; plates[n] = { box: late[n], img }; } }
+  if (turn !== entering) return;
+  if (quest) leave(); if (here === '?') here = '';
+  upper = { good: 'wheat', zone: '', order: 'top', lines: false, ...upper, theme, band: -1, pair: '', picking: false, spot }; mode = theme; dressCover(); listed = '';
+  upper.lines = upper.linesSet ?? (theme === 'climate' || theme === 'physical'); $('lines').setAttribute('aria-pressed', upper.lines); key(); go(c, id);
+};
+const exit = () => { entering++; upper = null; mode = ''; listed = ''; cont = here = ''; dressCover(); $('key').hidden = true; $('hint').hidden = false; };
+const dressCover = () => {
+  const on = !!upper; document.body.classList.toggle('upper', on); $('lower').setAttribute('aria-pressed', !on); $('upper').setAttribute('aria-pressed', on); for (const i of ['themes', 'finder', 'lines']) $(i).hidden = !on; for (const i of ['modes', 'find', 'surprise']) $(i).hidden = on;
+  $('themes').innerHTML = Object.entries(THEMES).map(([k, t]) => `<button data-t="${k}" aria-pressed="${upper?.theme === k}">${t.name}</button>`).join('');
+  $('near').innerHTML = byName.filter(c => c !== 'an').map(c => `<button data-c="${c}" aria-label="${CONTINENTS[c].name}" title="${CONTINENTS[c].name}">${shape(c)}</button>`).join('');
+};
+const key = () => {
+  const t = THEMES[upper.theme], T = upper.theme, year = T === 'make' ? U.make[upper.good].year : T === 'climate' || T === 'physical' ? '' : U.world[T][1];
+  const swatch = (c, l, i) => `<button data-band="${i}" aria-pressed="${upper.band === i}"><i style="background:${c}"></i>${l}</button>`;
+  $('key').innerHTML = upper.picking ? `<h2>Now choose a country to compare with ${esc(the(byId[here].name))}</h2><p>Tap the map, or pick from the list.</p><button data-cancel>Cancel</button>`
+    : `<h2>${T === 'make' ? `Who produces the most ${GOODS[upper.good].toLowerCase()}?` : t.ask}</h2><button data-explain>About this map</button>` + (T === 'make' ? `<div class="goods">${Object.entries(GOODS).map(([k, n]) => `<button data-good="${k}" aria-pressed="${k === upper.good}">${n}</button>`).join('')}</div>` : '') +
+      `<div class="bands">${t.bands ? t.bands.map(([l], i) => swatch(t.ramp[i], l, i)).join('') + '<span><i class="none"></i>No data</span>' : t.zones ? t.zones.map(([l], i) => swatch(CLIMATES[i], l, i)).join('') : `<span><i class="tri" style="--c:#5b4636"></i>Mountain</span><span><i class="tri" style="--c:#d8402c"></i>Volcano</span><span><i class="river"></i>River</span><span><i style="background:#bd9f6c"></i>Mountain range</span>`}</div>` +
+      `<p>${upper.band >= 0 && t.zones ? t.zones[upper.band][1] : `${T === 'make' ? 'Share of the world’s total. ' : ''}${year ? `Figures for ${year}` : ''}`}</p>`;
+  $('key').hidden = false;
+};
+const explain = () => {
+  const t = THEMES[upper.theme]; $('explain').innerHTML = `<h2>${t.name}</h2><p>${t.about}</p><h3>Think carefully</h3><p>${t.care}</p><h3>Talk about it</h3><ul>${t.talk.map(q => `<li>${q}</li>`).join('')}</ul><p class="src">Source: ${t.source}.${t.bands ? ' Striped countries have no recent figure.' : ''}</p><button class="gold">Close</button>`; $('explain').showModal();
+};
+const ranking = () => {
+  const T = upper.theme, word = $('search').value.trim().toLowerCase(), plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), has = n => plain(n).split(/[ -]/).some((_, i, w) => w.slice(i).join(' ').startsWith(plain(word)));
+  const numbers = !!THEMES[T].bands, top = numbers && upper.order === 'top'; $('order').hidden = !numbers; $('order').textContent = top ? 'A to Z' : 'Highest first';
+  let rows; const all = nations().sort((p, q) => p.name.localeCompare(q.name));
+  if (top) { const r = ranked(T).map(([, p], i) => [p, i + 1]), got = new Set(r.map(x => x[0])); rows = [...r, ...(T === 'make' ? [] : all.filter(p => !got.has(p)).map(p => [p, '']))]; } else rows = all.map(p => [p, '']);
+  rows = rows.filter(([p]) => (!cont || here || p.cont === cont || word) && (!word || has(p.name)));
+  const land = T === 'physical' && !here ? Object.entries(LANDFORMS).map(([k, l]) => { const m = Object.entries(l).filter(([, f]) => !word || has(f[0].replace(/^(River|Mount) /, '')) || has(f[0])); return m.length ? `<h3>${KINDS[k]}s</h3>` + m.map(([id, f]) => `<button data-s="${id}" aria-current="${id === upper.spot}">${f[0]}</button>`).join('') : ''; }).join('') + (rows.length ? '<h3>Countries</h3>' : '') : '';
+  const html = land + rows.map(([p, n]) => `<button data-p="${p.id}" aria-current="${p.id === here || p.id === upper.pair}">${n ? `<em>${n}</em>` : ''}${flag(p)}<span>${esc(p.name)}${T === 'physical' ? '' : `<small>${show(p.id)}</small>`}</span></button>`).join('') || '<p>No country has that name.</p>';
+  if (listed !== html) { const y = $('list').scrollTop; $('list').innerHTML = html; listed = html; $('list').scrollTop = y; }
+  for (const b of $('near').children) b.setAttribute('aria-pressed', b.dataset.c === cont && !here); for (const b of $('themes').children) b.setAttribute('aria-pressed', b.dataset.t === T);
+};
+const back4 = () => { if (upper.picking) { upper.picking = false; return key(); } upper.pair = ''; if (upper.spot) { upper.spot = ''; return go('', ''); } if (here) go(upper.zone, ''); else { upper.zone = ''; go('', ''); } };
+const showSpot = id => { upper.spot = id; upper.pair = ''; go('', ''); };
+const choosePlace = id => {
+  $('search').value = '';
+  if (upper.picking && id !== here) { upper.picking = false; upper.pair = id; return go(cont, here); }
+  upper.pair = ''; upper.picking = false; upper.spot = ''; const p = byId[id]; go(p.id === 'RUS' && cont === 'as' ? 'as' : p.cont, id);
+};
+const pick = (x, y) => {
+  if (upper.theme === 'physical' && !upper.picking) { let best = '', bd = 1e9; for (const [mx, my, r, id, w, h] of marks) { const d = Math.hypot(x - mx, y - my), on = r ? d < r : Math.abs(x - mx) < w && Math.abs(y - my) < h; if (on && d < bd) { bd = d; best = id; } } if (best) return showSpot(best); }
+  const h = hit(x, y); if (!h || h.c === 'an' || !h.p.name) return;
+  if (!cont && !here && !upper.spot && !upper.picking && span(h.p) * W / cam.w < 16) { upper.zone = h.c; return go(h.c, ''); }   // small countries are close together, so the map first flies nearer
+  choosePlace(h.p.id);
+};
+// Every country in order, as a row of thin bars, with the chosen ones picked out
+const parade = (theme, ids) => {
+  const r = ranked(theme).reverse(), max = r.at(-1)[0], n = r.length, w = 400, h = 110, t = THEMES[theme], avg = U.world[theme]?.[0];
+  const bar = ([v, p], i) => { const on = ids.includes(p.id), z = Math.max(1.5, v / max * h); return `<rect x="${(i * w / n).toFixed(1)}" y="${(h - z).toFixed(1)}" width="${Math.max(.8, w / n - .5).toFixed(1)}" height="${z.toFixed(1)}" fill="${on ? '#b83a2e' : t.ramp[Math.max(1, bandOf(p.id, { ...upper, theme }))]}"/>` + (on ? `<path d="M${((i + .5) * w / n).toFixed(1)} ${(h - z - 4).toFixed(1)}l-6-10h12z" fill="#b83a2e"/>` : ''); };
+  return `<figure class="parade"><svg viewBox="0 -16 ${w} ${h + 18}" role="img" aria-label="${esc(ids.map(i => `${byId[i].name}: ${show(i, theme)}`).join('. '))}">${r.map(bar).join('')}${avg && theme !== 'people' ? `<path d="M0 ${h - avg / max * h}H${w}" stroke="${INK}" stroke-width="1.500" stroke-dasharray="5 4"/>` : ''}<path d="M0 ${h}H${w}" stroke="${INK}" stroke-width="1.500"/></svg><figcaption>Every country, lowest to highest.${avg && theme !== 'people' ? ` Dashed line: world average, ${theme === 'income' ? money(avg) : avg + ' years'}.` : ''}</figcaption></figure>`;
+};
+const topFor = id => Object.entries(GOODS).map(([k, n]) => { const l = nations().map(p => [U.make[k].share[p.id] || 0, p.id]).sort((p, q) => q[0] - p[0]), i = l.findIndex(r => r[1] === id); return [i + 1, n, k, U.make[k].share[id] || 0]; }).filter(r => r[0] <= 10 && r[3] > 0).sort((p, q) => p[0] - q[0]);
+const zonesOf = id => { const c = U.land[id]?.climate; if (!c) return '<p class="say">This country is too small to show on the climate map.</p>'; const l = c.map((v, i) => [v, i]).filter(r => r[0] > 0).sort((p, q) => q[0] - p[0]); return `<div class="zones" aria-hidden="true">${l.map(([v, i]) => `<i style="flex:${v};background:${CLIMATES[i]}"></i>`).join('')}</div><ul class="zonelist">${l.map(([v, i]) => `<li><i style="background:${CLIMATES[i]}"></i><div><b>${THEMES.climate.zones[i][0]}: ${v}%</b> ${THEMES.climate.zones[i][1]}</div></li>`).join('')}</ul>`; };
+const study = () => {
+  const el = $('card'), fresh = el.hidden || el.classList.contains('blank'), T = upper.theme, t = THEMES[T];
+  if (!here && !upper.spot) { el.hidden = true; $('fold').hidden = true; pictures = null; return; }
+  const top = back => `<div class="top"><button data-back>${back}</button>${'speechSynthesis' in window ? '<button data-read>Read to me</button>' : ''}<button data-shut aria-label="Close this page"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>`, away = upper.zone ? `Back to ${CONTINENTS[upper.zone].name}` : 'Whole world';
+  if (upper.spot) {
+    const [kind, f] = spotOf(upper.spot), belt = Math.abs(f[2]) < 23.44 ? 'In the Tropics' : Math.abs(f[2]) > 66.56 ? 'In the polar region' : 'In the mid-latitudes', long = kind === 'river' || kind === 'range';
+    el.innerHTML = top('Whole world') + `<div class="title"><div><h2>${f[0]}</h2><p>${KINDS[kind]}</p></div></div>${f[3] ? `<p class="big">${f[3][0].toUpperCase() + f[3].slice(1)}</p>` : ''}<p class="say">${f[4]}</p>` +
+      `<details><summary>Where is it?</summary><ul><li>${f[2] > 0 ? 'Northern' : 'Southern'} Hemisphere</li><li>${f[1] > 0 ? 'East' : 'West'} of the Prime Meridian</li><li>${belt}</li></ul>${long ? '<p>This is for the middle of it. Look at the map to see how far it stretches.</p>' : ''}</details>` + (f[5].length ? `<h3>${kind === 'river' ? 'Flows through or along' : 'Found in'}</h3><div class="names">${f[5].map(i => `<button data-p="${i}">${flag(byId[i])}${esc(byId[i].name)}</button>`).join('')}</div>` : '');
+    speech = `${f[0]}. ${KINDS[kind]}. ${f[3]}. ${f[4]}`;
+  } else if (upper.pair) {
+    const ids = [here, upper.pair], P = ids.map(i => byId[i]);
+    const bars = ['people', 'income', 'life'].map(k => { const v = ids.map(i => U.land[i]?.[k]?.[0]), m = Math.max(...v.map(x => x || 0)); return `<h3>${THEMES[k].one}</h3>${ids.map((i, n) => `<div class="versus"><span>${esc(P[n].name)}</span><b>${show(i, k)}</b><i style="width:${v[n] === undefined ? 0 : Math.max(1, v[n] / m * 100)}%;background:${n ? '#2d7f93' : '#b83a2e'}"></i></div>`).join('')}`; }).join('');
+    const two = (h, fn) => `<h3>${h}</h3><div class="two">${ids.map(i => `<p>${fn(i)}</p>`).join('')}</div>`;
+    el.innerHTML = top(away) + `<div class="two heads">${P.map(p => `<div>${flag(p)}<h2>${esc(p.name)}</h2></div>`).join('')}</div>${bars}${two('Main climate', i => mainClimate(i))}${two('Capital city', i => esc((CAPITALS[i] ?? byId[i].cap) || 'Not shown'))}${two('World’s top ten for', i => topFor(i).map(r => r[1]).join(', ') || 'None of our products')}<button data-compare class="wide">Compare with a different country</button><button data-alone class="wide">Stop comparing</button>`;
+    speech = `${P[0].name} and ${P[1].name}. ` + ['people', 'income', 'life'].map(k => `${THEMES[k].one}: ${P[0].name}, ${show(ids[0], k)}. ${P[1].name}, ${show(ids[1], k)}.`).join(' ');
+  } else {
+    const p = byId[here], d = U.land[here] || {}, q = PAGES[here], r = t.bands ? ranked(T) : [], at = r.findIndex(x => x[1].id === here), good = GOODS[upper.good], made = topFor(here), forms = SPOTS.filter(s => s.f[5].includes(here)), shot = PHOTOS[here]?.place;
+    const old = t.bands && d[T]?.[1] && d[T][1] !== U.world[T]?.[1] ? ` This figure is from ${d[T][1]}.` : '', place = at >= 0 ? T === 'make' ? `${at ? nth(at + 1) + ' biggest' : 'Biggest'} of the ${r.length} countries that produce it.` : `${at ? nth(at + 1) + ' highest' : 'Highest'} of ${r.length} countries with figures.` : '';
+    const lead = T === 'climate' ? zonesOf(here) : T === 'physical' ? (forms.length ? `<div class="names forms">${forms.map(s => `<button data-s="${s.id}">${s.f[0]}<small>${KINDS[s.kind]}</small></button>`).join('')}</div>` : '<p class="say">None of the famous features on this map are here. Can you find out about its mountains and rivers?</p>')
+      : `<p class="big">${show(here)}</p><p class="say">${T === 'make' ? `of the world’s ${good.toLowerCase()}. ` : ''}${place}${old}</p>${at >= 0 && T !== 'make' ? parade(T, [here]) : ''}`;
+    const rows = [['Capital city', CAPITALS[here] ?? p.cap], ['Languages', q ? q[1] : and(p.lang) + (p.more ? ' and more' : '')], ...['people', 'income', 'life', 'climate'].filter(k => k !== T).map(k => [k === 'climate' ? 'Main climate' : THEMES[k].one, show(here, k)])];
+    el.innerHTML = top(away) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(NOTES[here] || (p.of ? `Part of: ${p.of}` : `In ${CONTINENTS[cont].name}`))}</p></div></div><h3>${T === 'make' ? good : t.one}</h3>${lead}${facts(rows)}` +
+      (made.length ? `<h3>In the world’s top ten for</h3><div class="names forms">${made.map(m => `<button data-good="${m[2]}">${m[1]}<small>${m[0] === 1 ? 'Biggest' : nth(m[0]) + ' biggest'}</small></button>`).join('')}</div>` : '') +
+      `<button data-compare class="wide">Compare with another country</button>` + (shot ? `<div class="story"><div class="lead">${plate('Famous landmark', q[4][0], `photos/${here}-place.jpg`, q[4][1])}</div></div>` : '');
+    speech = `${p.name}. ${T === 'make' ? `${good}: ${show(here)} of the world’s total` : T === 'physical' ? forms.map(s => s.f[0]).join(', ') : `${t.one}: ${show(here)}`}. ${place} ` + rows.filter(x => x[1]).map(x => `${x[0]}: ${x[1]}.`).join(' ');
+  }
+  if (!calm.matches) dressCard(fresh); el.hidden = false; el.scrollTop = 0;
+};
+const cardTap = b => {
+  const d = b.dataset; if ('back' in d) back4(); else if ('compare' in d) { upper.picking = true; upper.pair = ''; if (!roomy()) page(false); key(); go(cont, here); } else if ('alone' in d) { upper.pair = ''; go(cont, here); } else if (d.good) { upper.good = d.good; enter('make', cont, here); }
+  else if (d.s) showSpot(d.s); else if (d.p) choosePlace(d.p); else return false; return true;
+};
+$('upper').onclick = () => { if (!upper) enter('income'); }; $('lower').onclick = () => { if (upper) { exit(); go('', ''); } };
+$('themes').onclick = e => { const b = e.target.closest('button'); if (b) enter(b.dataset.t, cont, here); };
+$('near').onclick = e => { const b = e.target.closest('button'); if (!b) return; const c = b.dataset.c === cont && !here ? '' : b.dataset.c; Object.assign(upper, { zone: c, pair: '', picking: false, spot: '' }); go(c, ''); $('list').scrollTop = 0; };
+$('search').oninput = () => { ranking(); $('list').scrollTop = 0; }; $('order').onclick = () => { upper.order = upper.order === 'top' ? 'az' : 'top'; ranking(); $('list').scrollTop = 0; };
+$('lines').onclick = () => { upper.linesSet = upper.lines = !upper.lines; $('lines').setAttribute('aria-pressed', upper.lines); recolour(); };
+$('key').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.band) { upper.band = upper.band === +d.band ? -1 : +d.band; key(); recolour(); } else if (d.good) { upper.good = d.good; upper.band = -1; go(cont, here); } else if ('cancel' in d) { upper.picking = false; key(); } else explain(); };
+$('explain').onclick = e => { if (e.target === $('explain') || e.target.closest('button')) $('explain').close(); };
+
 /* ---------- open the atlas ---------- */
 const CENTRES = { af: [19, 13], an: [30, -81], as: [88, 50], eu: [20, 54], na: [-103, 46], oc: [136, -31], sa: [-59, -14] };
 for (const c in CENTRES) CONTINENTS[c].at = project(...CENTRES[c]);
 RELIEFS = Object.entries(RELIEF).flatMap(([k, l]) => l.map(([x, y]) => [k, ...project(x, y)])).sort((p, q) => p[2] - q[2]);
 SEANAMES = SEAS.map(([s, x, y]) => [s, ...project(x, y)]);
-Promise.all([fetch('data/map.json').then(r => { if (!r.ok) throw 0; return r.json(); }), fetch('data/pictures.json').then(r => r.json()).then(o => Object.assign(sheet, o)), fetch('data/animals.json').then(r => r.json()).then(o => Object.assign(cuts, o)), fetch('data/plates.json').then(r => r.json()).then(o => { for (const [n, box] of Object.entries(o)) { const img = new Image(); img.src = `data/plates/${n}.webp`; plates[n] = { box, img }; } }).catch(() => {}), new Promise((ok, no) => { herd.onload = ok; herd.onerror = no; herd.src = 'data/animals.webp'; }), document.fonts.load('20px Fell'), document.fonts.load('italic 20px Fell'), document.fonts.load('700 20px Andika'), document.fonts.load('20px Andika')]).then(([rows]) => {
+Promise.all([fetch('data/map.json').then(r => { if (!r.ok) throw 0; return r.json(); }), fetch('data/pictures.json').then(r => r.json()).then(o => Object.assign(sheet, o)), fetch('data/animals.json').then(r => r.json()).then(o => Object.assign(cuts, o)), fetch('data/plates.json').then(r => r.json()).then(o => { for (const [n, box] of Object.entries(o)) { if (THEMES[n.split('-')[1]]) { late[n] = box; continue; } const img = new Image(); img.src = `data/plates/${n}.webp`; plates[n] = { box, img }; } }).catch(() => {}), new Promise((ok, no) => { herd.onload = ok; herd.onerror = no; herd.src = 'data/animals.webp'; }), document.fonts.load('20px Fell'), document.fonts.load('italic 20px Fell'), document.fonts.load('700 20px Andika'), document.fonts.load('20px Andika')]).then(([rows]) => {
   const tone = (t, f) => t.map((v, i) => v + ([255, 244, 218][i] - v) * f);
   for (const p of rows) {
     p.hiP = new Path2D(p.hi); p.loP = new Path2D(p.lo); byId[p.id] = p; const tint = rgb(TINTS[p.tint]);
@@ -522,7 +714,7 @@ Promise.all([fetch('data/map.json').then(r => { if (!r.ok) throw 0; return r.jso
     units.push(...p.units);
   }
   places = rows; codes = [...new Set(rows.map(p => p.a2).filter(Boolean))].sort(); document.documentElement.style.setProperty('--rows', Math.ceil(codes.length / 16)); ready = true; size(); cam = frame(WORLD, 0); hint(); list();
-  const [c, i] = fromHash(); if (c) go(c, i);
+  const [c, i] = fromHash(); if (wish) enter(wish, c, i, spotWish); else if (c) go(c, i);
   new ResizeObserver(size).observe($('map'));
 }).catch(() => { $('hint').textContent = 'The map did not load. Check the internet and open the page again.'; });
 requestAnimationFrame(loop);
