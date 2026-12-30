@@ -244,3 +244,18 @@ h1,h2,h3{font-family:Fell,Georgia,serif;font-weight:400;line-height:1.05;margin:
 #key:has(.coins) h2{flex-basis:40%}
 @media (max-width:900px){.coins button{min-height:36px;font-size:14px;padding:0 8px}}
 @media (min-width:901px) and (max-width:1100px){.has-card #key:has(.coins) h2{flex-basis:100%;font-size:21px}.has-card #key .coins button,.has-card #key [data-explain]{padding:0 7px;font-size:14px}.has-card .bands{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;width:100%}.has-card .bands>*{flex:none}}
+/* tectonic plates and fact files */
+#themes [data-t=physical]{grid-column:auto;min-height:0}
+.bands .edge{height:9px;width:34px;border-radius:5px}.dab{flex:none;width:26px;height:22px;border:1.5px solid var(--ink)}
+.term{border-bottom:2px dotted #b83a2e}
+.words{margin:0;display:grid;gap:8px;font-size:19px;line-height:1.35}.words div{border-left:4px solid var(--gold);padding-left:12px}.words dt{font-weight:700}.words dd{margin:0}
+#card .cut{margin:0;flex:none}
+.moves .tag{font:700 21px Andika,sans-serif;fill:#352a22;stroke:#fff8e8;stroke-width:5px;paint-order:stroke;stroke-linejoin:round}
+.moves .run{animation:run 2.6s linear infinite}@keyframes run{to{stroke-dashoffset:-40}}
+.moves .nudge{animation:nudge 1.8s ease-in-out infinite alternate}.moves .back{animation-name:nudgeback}@keyframes nudge{to{transform:translateX(14px)}}@keyframes nudgeback{to{transform:translateX(-14px)}}
+.moves .rise circle{animation:rise 3s ease-in infinite}.moves .rise circle:nth-child(2){animation-delay:1s}.moves .rise circle:nth-child(3){animation-delay:2s}@keyframes rise{0%{transform:none;opacity:0}20%{opacity:1}100%{transform:translateY(-110px);opacity:0}}
+.moves .puff circle{transform-box:fill-box;transform-origin:center;animation:puff 2.8s ease-out infinite}.moves .puff circle:nth-child(2){animation-delay:.6s}.moves .puff circle:nth-child(3){animation-delay:1.2s}@keyframes puff{0%{transform:translateY(16px) scale(.3);opacity:0}30%{opacity:.9}100%{transform:translateY(-14px) scale(1.2);opacity:0}}
+.moves .grow{transform-origin:320px 126px;animation:grow 5s ease-in-out infinite alternate}@keyframes grow{from{transform:scaleY(.35)}}
+.moves .up{animation:up 4.5s cubic-bezier(.8,0,.3,1) infinite alternate}.moves .down{animation:down 4.5s cubic-bezier(.8,0,.3,1) infinite alternate}@keyframes up{to{transform:translateY(-46px)}}@keyframes down{to{transform:translateY(46px)}}
+@media (prefers-reduced-motion:reduce){.moves *{animation:none!important}}
+#card .moves .tag{font-size:27px}
