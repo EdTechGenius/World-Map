@@ -29,6 +29,12 @@ const THEMES = {
     care: 'This map shows some of the best-known features. There are many more! River lengths are rounded, because rivers are hard to measure exactly.',
     talk: ['Which mountain ranges make a border between countries?', 'Which mountain ranges are in the Southern Hemisphere?', 'Many volcanoes stand around the edge of the Pacific Ocean. Why might that be?'],
     source: 'Shapes: Natural Earth. The facts about each feature were written for this atlas' },
+  quakes: { name: 'Earthquakes', slug: 'earthquakes', ask: 'Where do strong earthquakes happen?', one: 'Strong earthquakes',
+    sizes: [['Magnitude 6 to 7', '#f2a93b', 2.6], ['7 to 8', '#d8472b', 5.5], ['8 or more', '#6d1420', 10]], note: 'Every earthquake of magnitude 6 or more, 2000 to 2025',
+    about: 'The ground beneath us is made of huge pieces of rock that move very slowly, about as fast as your fingernails grow. Where two pieces meet, they can get stuck. When they suddenly slip, the ground shakes. That is an earthquake.',
+    care: 'Earthquakes also happen where there are no dots. This map leaves out the thousands of smaller ones each year, and anything before 2000. Nobody can say exactly when the next one will come.',
+    talk: ['The dots make lines. What do you notice about where the lines go?', 'Look at the mountains and rivers map. Are the volcanoes and high mountains near the dots?', 'Why might a strong earthquake far out at sea do less damage than a weaker one near a city?'],
+    source: 'US Geological Survey earthquake catalogue. The facts about the famous earthquakes were written for this atlas' },
   make: { name: 'Products', slug: 'products', ask: 'What does each country produce?', one: 'What it produces',
     bands: [['Under 1%', 0], ['1% to 5%', 1], ['5% to 10%', 5], ['10% to 20%', 10], ['Over 20%', 20]], ramp: ['#f8e29a', '#e6b84c', '#c4872a', '#925a1e', '#573315'],
     about: 'Choose a product to see which countries produce the most of it. The colours show each country’s share of all that is produced in the world.',
@@ -89,7 +95,20 @@ const LANDFORMS = {
     caucasus: ['Caucasus', 44.5, 42.4, 'about 1,200 km long', 'They stretch from the Black Sea to the Caspian Sea.', ['RUS', 'GEO', 'AZE', 'ARM'], 7],
     dividing: ['Great Dividing Range', 148.5, -26, 'about 3,500 km long', 'It runs down the east of Australia, where most Australians live.', ['AUS'], 15] },
 };
-const KINDS = { mountain: 'Mountain', volcano: 'Volcano', river: 'River', range: 'Mountain range' };
+const KINDS = { mountain: 'Mountain', volcano: 'Volcano', river: 'River', range: 'Mountain range', quake: 'Earthquake' };
+const QUAKES = {
+  valdivia: ['Chile, 1960', -73.41, -38.14, 'magnitude 9.5', 'The strongest earthquake ever recorded. It made giant waves, called a tsunami, that crossed the whole Pacific Ocean to Hawaii and Japan.', ['CHL']],
+  alaska: ['Alaska, 1964', -147.34, 60.91, 'magnitude 9.2', 'The strongest ever recorded in North America. The ground shook for more than four minutes, and some land was lifted up by several metres.', ['USA']],
+  francisco: ['San Francisco, 1906', -122.55, 37.75, 'magnitude 7.9', 'The shaking broke gas and water pipes. Fires then burned for days, and did even more damage than the shaking.', ['USA']],
+  mexico: ['Mexico, 1985', -102.53, 18.19, 'magnitude 8.0', 'It began near the coast, but Mexico City was badly damaged, more than 300 km away. The city stands on the soft mud of an old lake, which made the shaking stronger.', ['MEX']],
+  haiti: ['Haiti, 2010', -72.57, 18.44, 'magnitude 7.0', 'This was weaker than others on this map, but it began close to a big city and not far below the surface. Many buildings were not made to stand up to shaking.', ['HTI']],
+  ocean: ['Indian Ocean, 2004', 95.98, 3.3, 'magnitude 9.1', 'It lifted the sea floor and caused a huge tsunami that reached many countries. Afterwards, countries around the Indian Ocean worked together to build a warning system.', ['IDN', 'THA', 'LKA', 'IND']],
+  tohoku: ['Japan, 2011', 142.37, 38.3, 'magnitude 9.1', 'It caused a powerful tsunami. In Tokyo, tall buildings swayed but stayed standing, because they are designed to bend.', ['JPN']],
+  nepal: ['Nepal, 2015', 84.73, 28.23, 'magnitude 7.8', 'It started landslides in the Himalayas and damaged old temples in Kathmandu. Many have been rebuilt since.', ['NPL']],
+  kaikoura: ['New Zealand, 2016', 173.05, -42.74, 'magnitude 7.8', 'It lifted parts of the sea floor right out of the water. Landslides blocked the main coast road for more than a year.', ['NZL']],
+  cyprus: ['Cyprus, 2022', 31.94, 35.23, 'magnitude 6.6', 'It began under the sea to the west of the island. People felt it all over Cyprus, but it did little damage.', ['CYP']],
+  kamchatka: ['Kamchatka, 2025', 160.24, 52.49, 'magnitude 8.8', 'One of the strongest ever recorded. Many places around the Pacific Ocean had tsunami warnings, which gave people time to move to higher ground.', ['RUS']],
+};
 // The named lines of latitude and longitude
 const GLOBE = [['Arctic Circle', 66.56], ['Tropic of Cancer', 23.44], ['Equator', 0], ['Tropic of Capricorn', -23.44], ['Antarctic Circle', -66.56]];
 
@@ -119,3 +138,15 @@ const BIOMES = {
     ['Seals and penguins have a thick layer of fat to keep them warm.', 'Emperor penguins huddle together and take turns in the middle.'], 'GRL-place', 'Ice in Greenland'],
 };
 THEMES.biomes.zones = Object.values(BIOMES);
+
+// The drawing and the extra words behind "How earthquakes happen"
+THEMES.quakes.extra = `<svg class="cut" viewBox="0 0 640 330" role="img" aria-label="A slice through the ground. The earthquake starts at the focus, deep underground. The epicentre is on the surface, straight above it. Shockwaves spread out from the focus.">
+<rect width="640" height="330" fill="#bfe1de"/><path d="M0 118 60 104 130 112 214 88 300 108 640 108V330H0Z" fill="#a8bf74"/><path d="M0 134 60 122 130 128 214 106 300 124 640 124V330H0Z" fill="#c99a5f"/><path d="M0 196 300 186 640 190V330H0Z" fill="#b07d49"/><path d="M0 262 300 252 640 258V330H0Z" fill="#91623a"/>
+<g class="waves" fill="none" stroke="#fff8e8" stroke-width="4"><circle cx="330" cy="236" r="44"/><circle cx="330" cy="236" r="80"/><circle cx="330" cy="236" r="116"/></g>
+<path d="M352 108 318 266 306 330" fill="none" stroke="#352a22" stroke-width="5" stroke-linejoin="round"/><path d="M330 224V104" stroke="#8f2a22" stroke-width="3" stroke-dasharray="7 6"/>
+<g fill="#fff8e8" stroke="#352a22" stroke-width="2.500"><path d="M426 108V78h40v30zM420 78l26-20 26 20z"/><path d="M486 108V48h34v60z"/><path d="M536 108V84h36v24zM530 84l24-18 24 18z"/></g><path d="M494 60h7M505 60h7M494 74h7M505 74h7M494 88h7M505 88h7" stroke="#352a22" stroke-width="6"/>
+<circle cx="330" cy="236" r="13" fill="#d8472b" stroke="#fff8e8" stroke-width="4"/><circle cx="330" cy="107" r="9" fill="#fff8e8" stroke="#8f2a22" stroke-width="5"/>
+<g font-family="Andika,sans-serif" font-weight="700" font-size="21" fill="#352a22" stroke="#fff8e8" stroke-width="5" paint-order="stroke" stroke-linejoin="round"><text x="316" y="82" text-anchor="end">Epicentre</text><text x="306" y="243" text-anchor="end">Focus</text><text x="452" y="216">Shockwaves</text></g></svg>
+<ul><li><b>Focus:</b> the place underground where the rock slips.</li><li><b>Epicentre:</b> the point on the surface straight above the focus. The shaking is usually strongest here.</li><li><b>Shockwaves:</b> they spread out in every direction, like ripples in a pond.</li></ul>
+<h3>What can an earthquake do?</h3><ul><li>Damage buildings, roads, bridges and pipes.</li><li>Start landslides on steep hills.</li><li>Cause a tsunami, if the sea floor suddenly moves.</li></ul>
+<h3>How do people stay safer?</h3><ul><li>If the ground shakes: <b>drop, cover and hold on</b>. Get down low, shelter under a strong table and hold on to it.</li><li>Engineers design buildings that can bend without falling.</li></ul>`;

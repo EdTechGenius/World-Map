@@ -9,6 +9,7 @@ Nothing here is written from memory: every number comes from one of the sources 
   Climate: Koeppen-Geiger zones, Rubel et al., from the kgcpy package (koppen.png in the folder is its kmz_int_reshape.png)
   Biomes: RESOLVE Ecoregions 2017 (CC BY 4.0): unzip https://storage.googleapis.com/teow2016/Ecoregions2017.zip into the folder.
     Its 14 biomes are grouped into 11 for children. Deserts are split into hot and cold with the climate zones above.
+  Earthquakes: US Geological Survey catalogue (public domain), magnitude 6 or more. Only whole years: change QYEARS once a year.
   Rivers, lakes and mountain ranges: Natural Earth (public domain)
 """
 import csv, json, math, os, re, sys, urllib.request
@@ -129,6 +130,19 @@ for _ in range(30):
     for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): im2 = np.where(im2 == 0, np.roll(im2, (dy, dx), (0, 1)), im2)
 COLB = [(0, 0, 0, 0), *[tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for c in json.load(open(f'{ROOT}/data/biome-colours.json'))]]
 Image.fromarray(np.array(COLB, np.uint8)[im2], 'RGBA').save(f'{ROOT}/data/biomes.webp', lossless=True, method=6)
+QYEARS = (2000, 2025); quakes = []               # in two parts, because the catalogue sends at most 20,000 rows at a time
+for n, (a, b) in enumerate(((QYEARS[0], 2013), (2013, QYEARS[1] + 1)), 1):
+    f = get(f'quakes-{n}.csv', f'https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&orderby=time-asc&starttime={a}-01-01&endtime={b}-01-01&minmagnitude=6')
+    quakes += [(float(r['longitude']), float(r['latitude']), float(r['mag']), int(r['time'][:4])) for r in csv.DictReader(open(f)) if r['type'] == 'earthquake']
+quakes.sort(key=lambda q: q[2]); Q = np.array(quakes); qlon = np.where(Q[:, 0] < -169, Q[:, 0] + 360, Q[:, 0]); qx, qy = project(qlon, Q[:, 1])
+ball = lambda lo, la: np.stack([np.cos(np.radians(la)) * np.cos(np.radians(lo)), np.cos(np.radians(la)) * np.sin(np.radians(lo)), np.sin(np.radians(la))], -1)
+qball = ball(Q[:, 0], Q[:, 1]); NEAR = 2 * math.sin(100 / 6371 / 2)   # "in or near" a country means within 100 km of its land
+def shaken(m, x0, y0, k):
+    e = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1)); yy, xx = np.nonzero(e); py = yy * k + y0; la = np.interp(-py, -Y, lats); edge = ball(11 + (xx * k + x0) / np.interp(py, ys, per), la)
+    near = np.zeros(len(Q), bool)
+    for i in range(0, len(edge), 500): near |= (((qball[:, None] - edge[None, i:i + 500]) ** 2).sum(-1) < NEAR ** 2).any(1)
+    ix, iy = ((qx - x0) / k).astype(int), ((qy - y0) / k).astype(int); ok = (qx >= x0) & (qy >= y0) & (ix < m.shape[1]) & (iy < m.shape[0]); near[ok] |= m[iy[ok], ix[ok]]
+    i = np.nonzero(near)[0]; return [len(i), quakes[i[-1]][2], quakes[i[-1]][3]] if len(i) else [0]
 size = {}                                        # how much of each biome every country holds
 def rings(d):
     for part in re.findall(r'M([^z]*)z', d):
@@ -136,6 +150,7 @@ def rings(d):
 for p in places:
     x0, y0, x1, y1 = p['full']; k = min(K, max(2, (max(x1 - x0, y1 - y0)) / 400)); im = Image.new('1', (int((x1 - x0) / k) + 2, int((y1 - y0) / k) + 2)); dr = ImageDraw.Draw(im)
     for r in rings(p['hi']): dr.polygon([((x - x0) / k, (y - y0) / k) for x, y in r], fill=1)
+    if p['real']: land.setdefault(p['id'], {})['quakes'] = shaken(np.array(im), x0, y0, k)
     yy, xx = np.nonzero(np.array(im)); gx, gy = ((xx * k + x0 - X0) / K).astype(int), ((yy * k + y0 - Y0) / K).astype(int); ok = (gx >= 0) & (gx < w) & (gy >= 0) & (gy < h)
     n = np.bincount(out[gy[ok], gx[ok]], minlength=6)[1:]
     if n.sum(): land.setdefault(p['id'], {})['climate'] = [int(round(v)) for v in 100 * n / n.sum()]
@@ -144,9 +159,10 @@ for p in places:
 total = sum(size.values()); print('biomes', [int(round(v)) for v in 100 * total / total.sum()])
 where = [[i for i, v in sorted(size.items(), key=lambda t: -t[1][b])[:6] if v[b] / total[b] > .01] for b in range(11)]; print(where)
 
-json.dump({'land': land, 'world': world, 'make': make, 'rivers': big, 'streams': small, 'lakes': lakes, 'ranges': ranges, 'climateBox': BOX, 'biomes': {'share': [int(round(v)) for v in 100 * total / total.sum()], 'where': where}}, open(f'{ROOT}/data/upper.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump({'land': land, 'world': world, 'make': make, 'rivers': big, 'streams': small, 'lakes': lakes, 'ranges': ranges, 'climateBox': BOX, 'quakes': [int(round(v)) for x, y, q in zip(qx, qy, quakes) for v in (x, y, q[2] * 10)], 'biomes': {'share': [int(round(v)) for v in 100 * total / total.sum()], 'where': where}}, open(f'{ROOT}/data/upper.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 real = [p['id'] for p in places if p['real']]
-for k in ('income', 'people', 'life', 'climate', 'biomes'): print(k, 'no data for', [i for i in real if k not in land.get(i, {})])
+for k in ('income', 'people', 'life', 'climate', 'biomes', 'quakes'): print(k, 'no data for', [i for i in real if k not in land.get(i, {})])
 for i in ('CYP', 'EGY', 'KEN', 'GBR', 'RUS', 'BRA', 'IND'): print(i, land[i])
+print(len(quakes), 'earthquakes', {i: land[i]['quakes'] for i in ('CYP', 'JPN', 'GBR', 'IDN', 'NPL', 'NZL', 'CHL', 'TUR', 'HTI', 'KEN', 'USA', 'FJI', 'MLT', 'GRC')})
 for k, v in make.items(): print(k, v['year'], list(v['share'].items())[:4])
 print(world, {k: len(v) for k, v in big.items()}, len(small), len(lakes), len(ranges), os.path.getsize(f'{ROOT}/data/upper.json') // 1024, 'KB', os.path.getsize(f'{ROOT}/data/climate.webp') // 1024, 'KB')

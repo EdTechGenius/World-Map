@@ -20,7 +20,7 @@ await new Promise(ok => server.once('listening', ok));
 const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' }), out = {}; p.on('pageerror', e => console.error(e.message));
 await p.goto(`http://localhost:${server.address().port}/`); await p.waitForFunction(() => window.PLATE && !/Unrolling/.test(document.getElementById('hint').textContent));
 fs.mkdirSync(path.join(root, 'data/plates'), { recursive: true });
-for (const n of ['world', 'world-continents', 'world-countries', 'af', 'an', 'as', 'eu', 'na', 'oc', 'sa', 'world-income', 'world-people', 'world-climate', 'world-biomes', 'world-physical', 'world-life']) {
+for (const n of ['world', 'world-continents', 'world-countries', 'af', 'an', 'as', 'eu', 'na', 'oc', 'sa', 'world-income', 'world-people', 'world-climate', 'world-biomes', 'world-quakes', 'world-physical', 'world-life']) {
   if (n === 'world-income') { await p.click('#upper'); await p.waitForFunction(() => !document.getElementById('key').hidden); for (const t of ['climate', 'biomes']) { await p.click(`[data-t=${t}]`); await p.waitForFunction(t => document.querySelector(`#themes [data-t=${t}]`).getAttribute('aria-pressed') === 'true', t); await p.waitForTimeout(1500); } } // loads the figures for years 4 to 6
   const [box, img, size] = await p.evaluate(n => PLATE(n, 2600), n); out[n] = box; fs.writeFileSync(path.join(root, `data/plates/${n}.webp`), Buffer.from(img, 'base64')); console.log(n, size, Math.round(img.length * .75 / 1024) + ' KB'); }
 fs.writeFileSync(path.join(root, 'data/plates.json'), JSON.stringify(out)); await b.close(); server.close();
