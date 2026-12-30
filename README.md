@@ -1,6 +1,6 @@
 # Our world atlas
 
-An illustrated world map for primary school, made for smart boards and iPads. Years 1–3 have pictures and a game; years 4–6 have eight maps of facts and figures.
+An illustrated world map for primary school, made for smart boards and iPads. Years 1–3 have pictures and a game; years 4–6 have nine maps of facts and figures.
 
 - **Continents** or **Countries** on the red cover colours in the map.
 - Tap a continent to fly there and see its countries.
@@ -11,7 +11,7 @@ An illustrated world map for primary school, made for smart boards and iPads. Ye
 
 ## Years 4–6
 
-Tap **Years 4–6** on the cover. The eight maps are income, population, climate, biomes, mountains and rivers, earthquakes, products and life expectancy.
+Tap **Years 4–6** on the cover. The nine maps are income, population, climate, biomes, mountains and rivers, earthquakes, products, renewable energy and life expectancy.
 
 - Tap a colour in the key to show only those countries. **About this map** explains it, with questions to talk about and the source.
 - On the biomes map, tapping a colour also opens a page about that biome.

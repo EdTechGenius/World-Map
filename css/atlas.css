@@ -236,3 +236,7 @@ h1,h2,h3{font-family:Fell,Georgia,serif;font-weight:400;line-height:1.05;margin:
 @keyframes shock{0%{transform:scale(.35);opacity:0}25%{opacity:1}100%{transform:scale(1.05);opacity:.15}}
 @media (prefers-reduced-motion:reduce){.waves circle{animation:none}}
 @media (min-width:901px) and (max-width:1400px){#themes [data-t=quakes]{font-size:13.500px}}
+#themes [data-t=physical]{grid-column:1/-1;min-height:46px}
+.mix{font-size:19px}.mix h4{margin:10px 0 4px;font-size:19px}.mix p{display:flex;align-items:center;gap:10px;margin:0;padding:4px 0}.mix b{margin-left:auto}.mix i,.sources i{flex:none;width:26px;height:22px;border:1.500px solid var(--ink)}
+.sorts{display:grid;grid-template-columns:1fr 1fr;gap:26px}.sources{list-style:none;padding:0!important;display:grid;gap:10px;font-size:18px}.sources li{display:flex;gap:10px}.sources i{margin-top:4px}
+@media (max-width:900px){.sorts{grid-template-columns:1fr;gap:0}}

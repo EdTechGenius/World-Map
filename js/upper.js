@@ -41,6 +41,12 @@ const THEMES = {
     care: 'Producing something is not the same as selling it to other countries. Many countries eat or use most of what they produce. “Factory goods” are compared by their value in money.',
     talk: ['Compare the cocoa map with the climate map. What do you notice?', 'Which foods in your lunch might have come from far away?', 'Which countries produce a lot of oil or gas?'],
     source: 'Crops, milk and fish: UN Food and Agriculture Organization. Oil, gas and coal: Energy Institute. Both through Our World in Data. Factory goods: World Bank' },
+  energy: { name: 'Renewable energy', slug: 'renewable-energy', ask: 'How much electricity is renewable?', one: 'Renewable electricity',
+    bands: [['Under 10%', 0], ['10% to 25%', 10], ['25% to 50%', 25], ['50% to 75%', 50], ['Over 75%', 75]], ramp: ['#dde6f4', '#a9c0e4', '#6f93cf', '#3f63ad', '#213a74'], note: 'Newest figure for each country, mostly 2024 or 2025',
+    about: 'We use energy to make electricity. Renewable sources, such as wind and sunshine, do not run out. Non-renewable sources, such as coal, oil and gas, took millions of years to form. Once they are used, they are gone.',
+    care: 'This map is only about electricity. It does not count petrol for cars, or gas burned for heating and cooking. A high percentage also does not mean a country has plenty of electricity: in some countries, many homes have none.',
+    talk: ['Cyprus is one of the sunniest countries in Europe. How does it make its electricity now, and how might that change?', 'Switch to the mountains and rivers map. Why might some countries use so much water power?', 'What is good about each source of energy? What problems might it cause?'],
+    source: 'Ember and others, through Our World in Data' },
   life: { name: 'Life expectancy', slug: 'life-expectancy', ask: 'How long do people live, on average?', one: 'Life expectancy',
     bands: [['Under 60 years', 0], ['60 to 70 years', 60], ['70 to 75 years', 70], ['75 to 80 years', 75], ['Over 80 years', 80]], ramp: ['#ead7ea', '#c9a5d0', '#a273b0', '#764a8b', '#482a60'],
     about: 'Life expectancy is the number of years a baby born today could expect to live, if things stayed as they are now.',
@@ -150,3 +156,12 @@ THEMES.quakes.extra = `<svg class="cut" viewBox="0 0 640 330" role="img" aria-la
 <ul><li><b>Focus:</b> the place underground where the rock slips.</li><li><b>Epicentre:</b> the point on the surface straight above the focus. The shaking is usually strongest here.</li><li><b>Shockwaves:</b> they spread out in every direction, like ripples in a pond.</li></ul>
 <h3>What can an earthquake do?</h3><ul><li>Damage buildings, roads, bridges and pipes.</li><li>Start landslides on steep hills.</li><li>Cause a tsunami, if the sea floor suddenly moves.</li></ul>
 <h3>How do people stay safer?</h3><ul><li>If the ground shakes: <b>drop, cover and hold on</b>. Get down low, shelter under a strong table and hold on to it.</li><li>Engineers design buildings that can bend without falling.</li></ul>`;
+
+// Where electricity comes from, in the order of the numbers in data/upper.json: [name, colour, renewable?, what it is]
+const SOURCES = [['Water', '#2f7fb5', 1, 'Rushing water turns a turbine, usually at a dam on a river.'], ['Wind', '#93cdcb', 1, 'Wind turns the blades of a turbine, on land or at sea.'], ['Sun', '#f4c62f', 1, 'Solar panels turn sunlight into electricity.'],
+  ['Plants and underground heat', '#6aa84f', 1, 'Burning wood, crops or waste, or using hot water and steam from deep underground.'], ['Nuclear', '#a58bc4', 0, 'Splitting tiny particles of uranium gives heat. It makes very little greenhouse gas, but uranium has to be mined and the waste stays dangerous for a very long time.'],
+  ['Coal', '#3d3634', 0, 'A black rock made from ancient plants. It is burned for heat.'], ['Natural gas', '#d08a5c', 0, 'A gas found underground. It is burned for heat.'], ['Oil', '#7a4632', 0, 'A thick liquid found underground. It is burned for heat.']];
+// The choices above the map: [button, which sources it adds up, the end of the question]
+const POWER = { renew: ['All renewables', [0, 1, 2, 3]], water: ['Water', [0], 'water'], wind: ['Wind', [1], 'the wind'], sun: ['Sun', [2], 'the sun'], fossil: ['Coal, oil and gas', [5, 6, 7], 'coal, oil and gas'] };
+{ const list = r => '<ul class="sources">' + SOURCES.filter(s => !!s[2] === r).map(([n, c, , w]) => `<li><i style="background:${c}"></i><div><b>${n}:</b> ${w}</div></li>`).join('') + '</ul>';
+  THEMES.energy.extra = `<div class="sorts"><div><h3>Renewable</h3>${list(true)}</div><div><h3>Non-renewable</h3>${list(false)}</div></div><p>Coal, oil and gas are called <b>fossil fuels</b>. Burning them gives off carbon dioxide, which warms the planet.</p>`; }

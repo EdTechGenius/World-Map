@@ -67,7 +67,7 @@ const calmDown = () => { for (const e of [globe, front, back, life]) { e.getAnim
 const scene = () => ({ here, cont, mode, up: upper && { ...upper } });
 // Ready-made pictures of the whole world and of every continent, from tools/build-plates.mjs
 const plates = {}, plateOf = (q, v) => {
-  const p = q.here ? null : q.up ? (q.cont || q.up.band >= 0 || q.up.spot || q.up.pair || q.up.lines !== /climate|physical|biomes/.test(q.mode) ? null : plates['world-' + q.mode]) : plates[q.cont || 'world' + (q.mode && '-' + q.mode)]; if (!p) return null; const h = v.w * H / W, [x0, y0, x1, y1] = p.box;
+  const p = q.here ? null : q.up ? (q.cont || q.up.band >= 0 || q.up.spot || q.up.pair || q.up.lines !== /climate|physical|biomes/.test(q.mode) ? null : q.mode === 'energy' && q.up.source !== 'renew' ? null : plates['world-' + q.mode]) : plates[q.cont || 'world' + (q.mode && '-' + q.mode)]; if (!p) return null; const h = v.w * H / W, [x0, y0, x1, y1] = p.box;
   return !q.cont || (v.x - v.w / 2 >= x0 && v.x + v.w / 2 <= x1 && v.y - h / 2 >= y0 && v.y + h / 2 <= y1) ? p : null; // round the world there is only sea
 };
 const usePlate = (canvas, p, v) => {
@@ -522,13 +522,14 @@ $('play').onclick = e => {
 };
 
 /* ---------- years 4 to 6 ----------
-   Eight maps of the same world. Each colours the countries by a figure in data/upper.json, or shows the climate, the biomes, or the
+   Nine maps of the same world. Each colours the countries by a figure in data/upper.json, or shows the climate, the biomes, or the
    mountains and rivers. The words are in js/upper.js. */
 const slugs = Object.fromEntries(Object.entries(THEMES).map(([k, t]) => [t.slug, k])), late = {}; let wish = '', spotWish = '';
 const NODATA = [222, 214, 198], LAND = [222, 230, 180];
 for (const t of Object.values(THEMES)) if (t.ramp) t.rgb = t.ramp.map(rgb);
 const hatch = (() => { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.strokeStyle = '#8a7c6a99'; x.lineWidth = 1.2; for (const o of [-8, 0, 8]) { x.beginPath(); x.moveTo(o - 1, 9); x.lineTo(o + 9, -1); x.stroke(); } return g.createPattern(c, 'repeat'); })();
-const figure = (id, up = upper) => up.theme === 'make' ? id === 'ATA' ? undefined : U.make[up.good].share[id] ?? (up.good === 'factory' ? undefined : 0) : U.land[id]?.[up.theme]?.[0];
+const power = (id, src) => { const m = U.land[id]?.mix; return src === 'renew' ? U.land[id]?.energy?.[0] : m && +POWER[src][1].reduce((t, i) => t + m[i], 0).toFixed(1); };
+const figure = (id, up = upper) => up.theme === 'energy' ? power(id, up.source || 'renew') : up.theme === 'make' ? id === 'ATA' ? undefined : U.make[up.good].share[id] ?? (up.good === 'factory' ? undefined : 0) : U.land[id]?.[up.theme]?.[0];
 const bandOf = (id, up = upper) => { const v = figure(id, up), b = THEMES[up.theme].bands; if (v === undefined) return -1; let i = b.length - 1; while (i && v < b[i][1]) i--; return i; };
 const shade = (u, up) => {
   const t = THEMES[up.theme]; if (up.theme === 'physical' || t.sizes) return u.p.cont === 'an' ? [240, 243, 238] : LAND; if (t.zones) return PAPER;
@@ -600,9 +601,9 @@ const address = () => upper ? THEMES[upper.theme].slug + (upper.spot ? '/' + (BI
 const money = v => '$' + (+v.toPrecision(3)).toLocaleString('en-GB'), count = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' billion' : n >= 1e6 ? +(n / 1e6).toPrecision(3) + ' million' : n >= 1e3 ? Math.round(n / 1e3) + ' thousand' : 'About ' + Math.round(n / 100) * 100;
 const share = v => v === undefined ? 'No data' : !v ? 'None, or almost none' : v < .1 ? 'Less than 0.1%' : (v < 10 ? +v.toFixed(1) : Math.round(v)) + '%';
 const mainZone = (id, theme) => { const c = U.land[id]?.[theme]; return c ? THEMES[theme].zones[c.indexOf(Math.max(...c))][0] : 'No data'; };
-const show = (id, theme = upper.theme) => { if (THEMES[theme].zones) return mainZone(id, theme); if (theme === 'make') return share(figure(id)); if (theme === 'quakes') return (n => n === undefined ? 'No data' : n ? `${n} since 2000` : 'None since 2000')(U.land[id]?.quakes?.[0]); const v = U.land[id]?.[theme]?.[0]; return v === undefined ? 'No data' : theme === 'income' ? money(v) : theme === 'people' ? count(v) : v + ' years'; };
+const show = (id, theme = upper.theme, src = upper.source) => { if (theme === 'energy') return share(power(id, src)); if (THEMES[theme].zones) return mainZone(id, theme); if (theme === 'make') return share(figure(id)); if (theme === 'quakes') return (n => n === undefined ? 'No data' : n ? `${n} since 2000` : 'None since 2000')(U.land[id]?.quakes?.[0]); const v = U.land[id]?.[theme]?.[0]; return v === undefined ? 'No data' : theme === 'income' ? money(v) : theme === 'people' ? count(v) : v + ' years'; };
 const nations = () => places.filter(p => p.real && p.name);
-const ranked = theme => nations().map(p => [theme === 'make' ? figure(p.id) : U.land[p.id]?.[theme]?.[0], p]).filter(r => r[0] !== undefined && (theme !== 'make' || r[0] > 0)).sort((p, q) => q[0] - p[0]);
+const ranked = theme => nations().map(p => [theme === 'make' || theme === 'energy' ? figure(p.id) : U.land[p.id]?.[theme]?.[0], p]).filter(r => r[0] !== undefined && (theme !== 'make' || r[0] > 0)).sort((p, q) => q[0] - p[0]);
 const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
 let entering = 0;
@@ -615,7 +616,7 @@ const enter = async (theme, c = '', id = '', spot = '') => {
   if (THEMES[theme].zones && !charts[theme]) await new Promise(ok => { const im = new Image(); im.onload = () => { charts[theme] = im; ok(); }; im.onerror = ok; im.src = `data/${theme}.webp`; });
   if (turn !== entering) return;
   if (quest) leave(); if (here === '?') here = '';
-  upper = { good: 'wheat', zone: '', order: 'top', lines: false, ...upper, theme, band: -1, pair: '', picking: false, spot }; mode = theme; dressCover(); listed = '';
+  upper = { good: 'wheat', source: 'renew', zone: '', order: 'top', lines: false, ...upper, theme, band: -1, pair: '', picking: false, spot }; mode = theme; dressCover(); listed = '';
   upper.lines = upper.linesSet ?? /climate|physical|biomes/.test(theme); $('lines').setAttribute('aria-pressed', upper.lines); key(); go(c, id);
 };
 const exit = () => { entering++; upper = null; mode = ''; listed = ''; cont = here = ''; dressCover(); $('key').hidden = true; $('hint').hidden = false; };
@@ -625,10 +626,10 @@ const dressCover = () => {
   $('near').innerHTML = byName.filter(c => c !== 'an').map(c => `<button data-c="${c}" aria-label="${CONTINENTS[c].name}" title="${CONTINENTS[c].name}">${shape(c)}</button>`).join('');
 };
 const key = () => {
-  const t = THEMES[upper.theme], T = upper.theme, year = T === 'make' ? U.make[upper.good].year : t.zones || t.sizes || T === 'physical' ? '' : U.world[T][1];
+  const t = THEMES[upper.theme], T = upper.theme, year = T === 'energy' ? '' : T === 'make' ? U.make[upper.good].year : t.zones || t.sizes || T === 'physical' ? '' : U.world[T][1];
   const swatch = (c, l, i) => `<button data-band="${i}" aria-pressed="${upper.band === i}"><i style="background:${c}"></i>${l}</button>`;
   $('key').innerHTML = upper.picking ? `<h2>Now choose a country to compare with ${esc(the(byId[here].name))}</h2><p>Tap the map, or pick from the list.</p><button data-cancel>Cancel</button>`
-    : `<h2>${T === 'make' ? `Who produces the most ${GOODS[upper.good].toLowerCase()}?` : t.ask}</h2><button data-explain>${T === 'quakes' ? 'How earthquakes happen' : 'About this map'}</button>` + (T === 'make' ? `<div class="goods">${Object.entries(GOODS).map(([k, n]) => `<button data-good="${k}" aria-pressed="${k === upper.good}">${n}</button>`).join('')}</div>` : '') +
+    : `<h2>${T === 'make' ? `Who produces the most ${GOODS[upper.good].toLowerCase()}?` : T === 'energy' && upper.source !== 'renew' ? `How much electricity comes from ${POWER[upper.source][2]}?` : t.ask}</h2><button data-explain>${T === 'quakes' ? 'How earthquakes happen' : 'About this map'}</button>` + (T === 'make' ? `<div class="goods">${Object.entries(GOODS).map(([k, n]) => `<button data-good="${k}" aria-pressed="${k === upper.good}">${n}</button>`).join('')}</div>` : T === 'energy' ? `<div class="goods">${Object.entries(POWER).map(([k, [n]]) => `<button data-src="${k}" aria-pressed="${k === upper.source}">${n}</button>`).join('')}</div>` : '') +
       `<div class="bands${T === 'biomes' ? ' many' : ''}">${t.bands ? t.bands.map(([l], i) => swatch(t.ramp[i], l, i)).join('') + '<span><i class="none"></i>No data</span>' : t.zones ? t.zones.map(([l], i) => swatch(t.hues[i], l, i)).join('') : t.sizes ? t.sizes.map(([l, c, r], i) => `<button data-band="${i}" aria-pressed="${upper.band === i}"><i class="dot" style="background:${c};width:${r * 2 + 6}px;height:${r * 2 + 6}px"></i>${l}</button>`).join('') : `<span><i class="tri" style="--c:#5b4636"></i>Mountain</span><span><i class="tri" style="--c:#d8402c"></i>Volcano</span><span><i class="river"></i>River</span><span><i style="background:#bd9f6c"></i>Mountain range</span>`}</div>` +
       `<p>${T === 'biomes' ? '' : upper.band >= 0 && t.zones ? t.zones[upper.band][1] : `${t.note || ''}${T === 'make' ? 'Share of the world’s total. ' : ''}${year ? `Figures for ${year}` : ''}`}</p>`;
   $('key').hidden = false; const row = $('key').querySelector('.many'), on = row?.querySelector('[aria-pressed=true]'); if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - 60;
@@ -667,6 +668,12 @@ const parade = (theme, ids) => {
   return `<figure class="parade"><svg viewBox="0 -16 ${w} ${h + 18}" role="img" aria-label="${esc(ids.map(i => `${byId[i].name}: ${show(i, theme)}`).join('. '))}">${r.map(bar).join('')}${avg && theme !== 'people' ? `<path d="M0 ${h - avg / max * h}H${w}" stroke="${INK}" stroke-width="1.500" stroke-dasharray="5 4"/>` : ''}<path d="M0 ${h}H${w}" stroke="${INK}" stroke-width="1.500"/></svg><figcaption>Every country, lowest to highest.${avg && theme !== 'people' ? ` Dashed line: world average, ${theme === 'income' ? money(avg) : avg + ' years'}.` : ''}</figcaption></figure>`;
 };
 const topFor = id => Object.entries(GOODS).map(([k, n]) => { const l = nations().map(p => [U.make[k].share[p.id] || 0, p.id]).sort((p, q) => q[0] - p[0]), i = l.findIndex(r => r[1] === id); return [i + 1, n, k, U.make[k].share[id] || 0]; }).filter(r => r[0] <= 10 && r[3] > 0).sort((p, q) => p[0] - q[0]);
+// How a country makes its electricity: one bar, then the sources sorted into renewable and non-renewable
+const mixOf = id => {
+  const m = U.land[id]?.mix; if (!m) return ''; const l = SOURCES.map((s, i) => [...s, m[i]]).filter(s => s[4] >= .1), part = r => l.filter(s => !!s[2] === r).sort((p, q) => q[4] - p[4]);
+  const side = (h, r) => `<h4>${h}</h4>` + (part(r).map(([n, c, , , v]) => `<p><i style="background:${c}"></i>${n}<b>${share(v)}</b></p>`).join('') || '<p>None, or almost none</p>');
+  return `<h3>Where its electricity comes from</h3><div class="zones" aria-hidden="true">${[...part(true), ...part(false)].map(([, c, , , v]) => `<i style="flex:${v};background:${c}"></i>`).join('')}</div><div class="mix">${side('Renewable', true)}${side('Non-renewable', false)}</div>`;
+};
 const zonesOf = (id, theme) => { const t = THEMES[theme], c = U.land[id]?.[theme], n = i => `${t.zones[i][0]}: ${c[i]}%`; if (!c) return '<p class="say">This country is too small to show on this map.</p>'; const l = c.map((v, i) => [v, i]).filter(r => r[0] > 0).sort((p, q) => q[0] - p[0]); return `<div class="zones" aria-hidden="true">${l.map(([v, i]) => `<i style="flex:${v};background:${t.hues[i]}"></i>`).join('')}</div><ul class="zonelist">${l.map(([v, i]) => `<li><i style="background:${t.hues[i]}"></i><div>${theme === 'biomes' ? `<button data-s="${Object.keys(BIOMES)[i]}">${n(i)}</button>` : `<b>${n(i)}</b>`} ${t.zones[i][1]}</div></li>`).join('')}</ul>`; };
 const study = () => {
   const el = $('card'), fresh = el.hidden || el.classList.contains('blank'), T = upper.theme, t = THEMES[T];
@@ -684,21 +691,21 @@ const study = () => {
     speech = `${f[0]}. ${KINDS[kind]}. ${f[3]}. ${f[4]}`;
   } else if (upper.pair) {
     const ids = [here, upper.pair], P = ids.map(i => byId[i]);
-    const bars = ['people', 'income', 'life'].map(k => { const v = ids.map(i => U.land[i]?.[k]?.[0]), m = Math.max(...v.map(x => x || 0)); return `<h3>${THEMES[k].one}</h3>${ids.map((i, n) => `<div class="versus"><span>${esc(P[n].name)}</span><b>${show(i, k)}</b><i style="width:${v[n] === undefined ? 0 : Math.max(1, v[n] / m * 100)}%;background:${n ? '#2d7f93' : '#b83a2e'}"></i></div>`).join('')}`; }).join('');
+    const bars = ['people', 'income', 'life', 'energy'].map(k => { const v = ids.map(i => U.land[i]?.[k]?.[0]), m = k === 'energy' ? 100 : Math.max(...v.map(x => x || 0)); return `<h3>${THEMES[k].one}</h3>${ids.map((i, n) => `<div class="versus"><span>${esc(P[n].name)}</span><b>${show(i, k, 'renew')}</b><i style="width:${v[n] === undefined ? 0 : Math.max(1, v[n] / m * 100)}%;background:${n ? '#2d7f93' : '#b83a2e'}"></i></div>`).join('')}`; }).join('');
     const two = (h, fn) => `<h3>${h}</h3><div class="two">${ids.map(i => `<p>${fn(i)}</p>`).join('')}</div>`;
     el.innerHTML = top(away) + `<div class="two heads">${P.map(p => `<div>${flag(p)}<h2>${esc(p.name)}</h2></div>`).join('')}</div>${bars}${two('Main climate', i => mainZone(i, 'climate'))}${two('Main biome', i => mainZone(i, 'biomes'))}${two('Strong earthquakes', i => show(i, 'quakes'))}${two('Capital city', i => esc((CAPITALS[i] ?? byId[i].cap) || 'Not shown'))}${two('World’s top ten for', i => topFor(i).map(r => r[1]).join(', ') || 'None of our products')}<button data-compare class="wide">Compare with a different country</button><button data-alone class="wide">Stop comparing</button>`;
-    speech = `${P[0].name} and ${P[1].name}. ` + ['people', 'income', 'life'].map(k => `${THEMES[k].one}: ${P[0].name}, ${show(ids[0], k)}. ${P[1].name}, ${show(ids[1], k)}.`).join(' ');
+    speech = `${P[0].name} and ${P[1].name}. ` + ['people', 'income', 'life', 'energy'].map(k => `${THEMES[k].one}: ${P[0].name}, ${show(ids[0], k, 'renew')}. ${P[1].name}, ${show(ids[1], k, 'renew')}.`).join(' ');
   } else {
     const p = byId[here], d = U.land[here] || {}, q = PAGES[here], r = t.bands ? ranked(T) : [], at = r.findIndex(x => x[1].id === here), good = GOODS[upper.good], made = topFor(here), forms = SPOTS.filter(s => (s.kind === 'quake') === (T === 'quakes') && s.f[5].includes(here)), shot = PHOTOS[here]?.place;
-    const old = t.bands && d[T]?.[1] && d[T][1] !== U.world[T]?.[1] ? ` This figure is from ${d[T][1]}.` : '', place = at >= 0 ? T === 'make' ? `${at ? nth(at + 1) + ' biggest' : 'Biggest'} of the ${r.length} countries that produce it.` : `${at ? nth(at + 1) + ' highest' : 'Highest'} of ${r.length} countries with figures.` : '';
+    const old = t.bands && d[T]?.[1] && d[T][1] !== U.world[T]?.[1] ? ` This figure is from ${d[T][1]}.` : '', place = at >= 0 && !(T === 'energy' && !r[at][0]) ? T === 'make' ? `${at ? nth(at + 1) + ' biggest' : 'Biggest'} of the ${r.length} countries that produce it.` : `${at ? nth(at + 1) + ' highest' : 'Highest'} of ${r.length} countries with figures.` : '';
     const shook = d.quakes, near = shook && `strong earthquakes from 2000 to 2025, in ${esc(the(p.name))} or within about 100 km of it.${shook[0] ? ` The strongest was magnitude ${shook[1]}, in ${shook[2]}.` : ' Smaller or earlier ones may have happened.'}`;
     const lead = t.zones ? zonesOf(here, T) : T === 'quakes' ? `<p class="big">${shook[0] || 'None'}</p><p class="say">${shook[0] === 1 ? near.replace('earthquakes', 'earthquake').replace('The strongest', 'It') : near}</p>${forms.length ? `<div class="names forms">${forms.map(s => `<button data-s="${s.id}">${s.f[0]}<small>${s.f[3][0].toUpperCase() + s.f[3].slice(1)}</small></button>`).join('')}</div>` : ''}` : T === 'physical' ? (forms.length ? `<div class="names forms">${forms.map(s => `<button data-s="${s.id}">${s.f[0]}<small>${KINDS[s.kind]}</small></button>`).join('')}</div>` : '<p class="say">None of the famous features on this map are here. Can you find out about its mountains and rivers?</p>')
-      : `<p class="big">${show(here)}</p><p class="say">${T === 'make' ? `of the world’s ${good.toLowerCase()}. ` : ''}${place}${old}</p>${at >= 0 && T !== 'make' ? parade(T, [here]) : ''}`;
+      : `<p class="big">${show(here)}</p><p class="say">${T === 'make' ? `of the world’s ${good.toLowerCase()}. ` : T === 'energy' && at >= 0 ? `of the electricity it generates${upper.source === 'renew' ? ' is renewable' : ''}. ` : ''}${place}${old}</p>${T === 'energy' ? mixOf(here) : at >= 0 && T !== 'make' ? parade(T, [here]) : ''}`;
     const rows = [['Capital city', CAPITALS[here] ?? p.cap], ['Languages', q ? q[1] : and(p.lang) + (p.more ? ' and more' : '')], ...['people', 'income', 'life', 'climate', 'biomes'].filter(k => k !== T).map(k => [k === 'climate' ? 'Main climate' : k === 'biomes' ? 'Main biome' : THEMES[k].one, show(here, k)])];
-    el.innerHTML = top(away) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(NOTES[here] || (p.of ? `Part of: ${p.of}` : `In ${CONTINENTS[cont].name}`))}</p></div></div><h3>${T === 'make' ? good : t.one}</h3>${lead}${facts(rows)}` +
+    el.innerHTML = top(away) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(NOTES[here] || (p.of ? `Part of: ${p.of}` : `In ${CONTINENTS[cont].name}`))}</p></div></div><h3>${T === 'make' ? good : T === 'energy' && upper.source !== 'renew' ? `Electricity from ${POWER[upper.source][2]}` : t.one}</h3>${lead}${facts(rows)}` +
       (made.length ? `<h3>In the world’s top ten for</h3><div class="names forms">${made.map(m => `<button data-good="${m[2]}">${m[1]}<small>${m[0] === 1 ? 'Biggest' : nth(m[0]) + ' biggest'}</small></button>`).join('')}</div>` : '') +
       `<button data-compare class="wide">Compare with another country</button>` + (shot ? `<div class="story"><div class="lead">${plate('Famous landmark', q[4][0], `photos/${here}-place.jpg`, q[4][1])}</div></div>` : '');
-    speech = `${p.name}. ${T === 'quakes' ? (shook[0] || 'No') + ' ' + near : T === 'make' ? `${good}: ${show(here)} of the world’s total` : T === 'physical' ? forms.map(s => s.f[0]).join(', ') : `${t.one}: ${show(here)}`}. ${place} ` + rows.filter(x => x[1]).map(x => `${x[0]}: ${x[1]}.`).join(' ');
+    speech = `${p.name}. ${T === 'quakes' ? (shook[0] || 'No') + ' ' + near : T === 'make' ? `${good}: ${show(here)} of the world’s total` : T === 'energy' && d.mix ? `Its electricity comes from: ${SOURCES.map((s, i) => [s[0], d.mix[i]]).filter(s => s[1] >= .1).sort((p, q) => q[1] - p[1]).map(s => `${s[0]}, ${share(s[1])}`).join('. ')}` : T === 'physical' ? forms.map(s => s.f[0]).join(', ') : `${t.one}: ${show(here)}`}. ${place} ` + rows.filter(x => x[1]).map(x => `${x[0]}: ${x[1]}.`).join(' ');
   }
   if (!calm.matches) dressCard(fresh); el.hidden = false; el.scrollTop = 0;
 };
@@ -711,7 +718,7 @@ $('themes').onclick = e => { const b = e.target.closest('button'); if (b) enter(
 $('near').onclick = e => { const b = e.target.closest('button'); if (!b) return; const c = b.dataset.c === cont && !here ? '' : b.dataset.c; Object.assign(upper, { zone: c, pair: '', picking: false, spot: '' }); go(c, ''); $('list').scrollTop = 0; };
 $('search').oninput = () => { ranking(); $('list').scrollTop = 0; }; $('order').onclick = () => { upper.order = upper.order === 'top' ? 'az' : 'top'; ranking(); $('list').scrollTop = 0; };
 $('lines').onclick = () => { upper.linesSet = upper.lines = !upper.lines; $('lines').setAttribute('aria-pressed', upper.lines); recolour(); };
-$('key').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.band && upper.theme === 'biomes') { const s = Object.keys(BIOMES)[d.band]; if (upper.spot === s) { upper.spot = ''; go('', ''); } else showSpot(s); } else if (d.band) { upper.band = upper.band === +d.band ? -1 : +d.band; key(); recolour(); } else if (d.good) { upper.good = d.good; upper.band = -1; go(cont, here); } else if ('cancel' in d) { upper.picking = false; key(); } else explain(); };
+$('key').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.band && upper.theme === 'biomes') { const s = Object.keys(BIOMES)[d.band]; if (upper.spot === s) { upper.spot = ''; go('', ''); } else showSpot(s); } else if (d.band) { upper.band = upper.band === +d.band ? -1 : +d.band; key(); recolour(); } else if (d.good) { upper.good = d.good; upper.band = -1; go(cont, here); } else if (d.src) { upper.source = d.src; upper.band = -1; go(cont, here); } else if ('cancel' in d) { upper.picking = false; key(); } else explain(); };
 $('explain').onclick = e => { if (e.target === $('explain') || e.target.closest('button')) $('explain').close(); };
 
 /* ---------- open the atlas ---------- */

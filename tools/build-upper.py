@@ -6,6 +6,7 @@ Nothing here is written from memory: every number comes from one of the sources 
   Income, population, life expectancy, factory goods: World Bank, World Development Indicators (CC BY 4.0)
   Population and life expectancy where the World Bank has none: UN World Population Prospects 2024, via Our World in Data
   Farm, fish and fuel figures: FAO and Energy Institute / Ember, via Our World in Data (CC BY 4.0)
+  Where electricity comes from: Ember and others, via Our World in Data (CC BY 4.0)
   Climate: Koeppen-Geiger zones, Rubel et al., from the kgcpy package (koppen.png in the folder is its kmz_int_reshape.png)
   Biomes: RESOLVE Ecoregions 2017 (CC BY 4.0): unzip https://storage.googleapis.com/teow2016/Ecoregions2017.zip into the folder.
     Its 14 biomes are grouped into 11 for children. Deserts are split into hot and cold with the climate zones above.
@@ -55,6 +56,16 @@ for i in ids:
     elif i in ulife: r['life'] = [round(ulife[i], 1), ly]
     if r: land[i] = r
 world = {'income': [round(inc['WLD'][1]), inc['WLD'][0]], 'people': [round(pop['WLD'][1]), pop['WLD'][0]], 'life': [round(life['WLD'][1], 1), life['WLD'][0]]}
+
+# electricity: water, wind, sun, other renewable (plants, waste, underground heat), nuclear, coal, gas, oil, as shares of all that a country generates
+latest = {}
+for r in csv.DictReader(open(get('share-elec-by-source.csv', 'https://ourworldindata.org/grapher/share-elec-by-source.csv?csvType=full&useColumnShortNames=true'))):
+    k, y = {'OWID_KOS': 'UNK', 'OWID_WRL': 'WLD'}.get(r['code'], r['code']), int(r['year']); g = lambda *n: sum(float(r[f'{c}_share_of_electricity__pct'] or 0) for c in n)
+    m = [g('hydro'), g('wind'), g('solar'), g('bioenergy', 'other_renewables_excluding_bioenergy'), g('nuclear'), g('coal'), g('gas'), g('oil')]
+    if y >= OLDEST and 98 < sum(m) < 102 and y > latest.get(k, (0,))[0]: latest[k] = (y, m)
+for k, (y, m) in latest.items():
+    if k in ids: land.setdefault(k, {}).update(energy=[round(sum(m[:4]), 1), y], mix=[round(v, 1) for v in m])
+y, m = latest['WLD']; world['energy'] = [round(sum(m[:4]), 1), y]; world['mix'] = [round(v, 1) for v in m]
 
 make = {}
 for key, src in dict(wheat='wheat-production', rice='rice-production', maize='maize-production', potatoes='potato-production', bananas='banana-production', oranges='orange-production', cocoa='cocoa-bean-production', coffee='coffee-bean-production', sugar='sugar-cane-production', milk='milk-production-tonnes', fish='fish-seafood-production', oil='oil-production-by-country', gas='gas-production-by-country', coal='coal-production-by-country').items():
@@ -161,7 +172,8 @@ where = [[i for i, v in sorted(size.items(), key=lambda t: -t[1][b])[:6] if v[b]
 
 json.dump({'land': land, 'world': world, 'make': make, 'rivers': big, 'streams': small, 'lakes': lakes, 'ranges': ranges, 'climateBox': BOX, 'quakes': [int(round(v)) for x, y, q in zip(qx, qy, quakes) for v in (x, y, q[2] * 10)], 'biomes': {'share': [int(round(v)) for v in 100 * total / total.sum()], 'where': where}}, open(f'{ROOT}/data/upper.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 real = [p['id'] for p in places if p['real']]
-for k in ('income', 'people', 'life', 'climate', 'biomes', 'quakes'): print(k, 'no data for', [i for i in real if k not in land.get(i, {})])
+print('electricity', world['energy'], world['mix'], {i: (land[i]['energy'], land[i]['mix']) for i in ('CYP', 'ISL', 'NOR', 'GBR', 'KEN')})
+for k in ('income', 'people', 'life', 'energy', 'climate', 'biomes', 'quakes'): print(k, 'no data for', [i for i in real if k not in land.get(i, {})])
 for i in ('CYP', 'EGY', 'KEN', 'GBR', 'RUS', 'BRA', 'IND'): print(i, land[i])
 print(len(quakes), 'earthquakes', {i: land[i]['quakes'] for i in ('CYP', 'JPN', 'GBR', 'IDN', 'NPL', 'NZL', 'CHL', 'TUR', 'HTI', 'KEN', 'USA', 'FJI', 'MLT', 'GRC')})
 for k, v in make.items(): print(k, v['year'], list(v['share'].items())[:4])
