@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Luggage labels</title>
+<meta name="claude:search" content="A world map game for primary school pupils. They deliver suitcases by reading a vintage luggage label and finding the continent, ocean, country, capital or flag on the map. Teachers can also explore the map and see every label collected.">
+<link rel="preload" href="fonts/rokkitt-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage" role="img" aria-label="World map"><canvas></canvas><canvas></canvas></div>
+<div id="names" aria-hidden="true"></div>
+<section id="side"><h1 id="title"></h1><div id="tag"></div><p id="done"></p></section>
+<nav id="tools"></nav>
+<section id="home" hidden></section>
+<div id="say"><div><img id="mini" alt="" hidden><p id="words" role="status"></p><div id="acts"></div></div></div>
+<main id="page" tabindex="-1" hidden></main>
+<dialog id="sure"><h2>Clear every label?</h2><p>The collection on this device will be empty again.</p><div class="row"><button class="go" id="sure-no">Keep them</button><button class="go" id="sure-yes">Clear them</button></div></dialog>
+<script src="world.js"></script><script src="icons.js"></script><script src="words.js"></script><script src="app.js"></script>
+</body>
+</html>

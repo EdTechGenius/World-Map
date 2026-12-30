@@ -52,3 +52,14 @@ The capital line is left out for Israel and Palestine, because the status of Jer
 ## Credits
 
 Map animals: cut out of Pexels photographs by `tools/build-animals.py` (Pexels licence). Drawn animals, foods and some scenery: [OpenMoji](https://openmoji.org), CC BY-SA 4.0, recoloured. Pictures in `data/pictures.json` that use them are under the same licence. Borders: Natural Earth (public domain). Flags: flag-icons (MIT). Capitals and languages: mledoze/countries (ODbL). Fonts: Andika and IM Fell DW Pica (SIL Open Font Licence).
+
+## Luggage labels (`labels/`)
+
+A second, separate website for Years 1 to 6. Pupils deliver suitcases by reading a vintage luggage label and finding the place on the map. It is plain HTML, CSS and JavaScript: open `labels/index.html`.
+
+- `words.js`: feedback wording, clues, continent colours, the Years 3 and 4 country list, and the places that are never asked (`NOT_ASKED`).
+- `app.js`: the map, labels and screens. `world.js` holds the borders and facts, and is made by `tools/build-world.mjs`.
+- `tools/bundle.mjs` puts everything in one file for trying it out.
+- Labels collected are kept on the device only. Nothing is typed and no personal information is asked for.
+
+Sources and licences: borders and sea names from Natural Earth (public domain); country facts from mledoze/countries (ODbL), with capitals checked against Natural Earth and flags compared with a second set; flags from flag-icons (MIT); airport codes from OurAirports (public domain); icons from Lucide (ISC); Andika, Rokkitt and Patrick Hand typefaces (Open Font Licence).
