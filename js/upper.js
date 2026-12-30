@@ -13,12 +13,17 @@ const THEMES = {
     care: 'A big country does not always have a big population. This map shows how many people there are, not how crowded it feels.',
     talk: ['Find a very large country with fewer people than you expected. Why might that be?', 'Which two countries have over a billion people each?', 'Why do more people live near rivers and coasts than in deserts?'],
     source: 'World Bank. Taiwan, Vatican City and Western Sahara: United Nations, World Population Prospects 2024' },
-  climate: { name: 'Climate', slug: 'climate', ask: 'What is the weather usually like?', one: 'Climate zones',
+  climate: { name: 'Climate', slug: 'climate', hues: ['#2f8a57', '#f3d068', '#e98f73', '#6a78b8', '#f3f6fa'], ask: 'What is the weather usually like?', one: 'Climate zones',
     zones: [['Tropical', 'Hot all year, with plenty of rain. Rainforests grow here.'], ['Arid', 'Dry. Very little rain. Deserts and dry grassland.'], ['Temperate', 'Mild. Winters are not too cold. Summers can be warm or hot.'], ['Continental', 'Cold. Long, snowy winters and warmer summers.'], ['Polar', 'Cold all year, even in summer. Ice, snow and tundra.']],
     about: 'Climate is the usual weather of a place over many years. Scientists sort the world into five main groups by temperature and rainfall.',
     care: 'Weather changes from day to day, but climate is the pattern over about 30 years. Climate is also changing as the Earth warms up.',
     talk: ['What do you notice about the climate between the two Tropics?', 'High mountains can be polar even near the Equator. Can you find any?', 'Use the lines of latitude to describe where the polar, temperate and tropical zones are.'],
     source: 'Köppen-Geiger climate zones, Rubel and others (2017)' },
+  biomes: { name: 'Biomes', slug: 'biomes', hues: ['#17683f', '#93a63c', '#e5a93a', '#f7df8e', '#d3ab86', '#d2604a', '#62b36c', '#cfdc72', '#2d7c8c', '#aaa0cf', '#f3f6fa'], ask: 'Which plants and animals belong where?', one: 'Biomes',
+    about: 'A biome is a large community of plants and animals that suit the same kind of place, such as a rainforest or a desert. The same biome can be found on different continents. Tap a colour to explore it.',
+    care: 'This map shows what would grow there naturally. In many places, people have changed the land into farms, towns and roads. Real biomes also blend into each other, without sharp edges.',
+    talk: ['Switch between this map and the climate map. Which biomes match which climates?', 'Cyprus has the Mediterranean biome. Where else in the world can you find it?', 'Choose two biomes. How are the animals in each one adapted to live there?'],
+    source: 'RESOLVE Ecoregions 2017, put into larger groups for this atlas. Hot and cold deserts are separated using the climate map. The facts about each biome were written for this atlas' },
   physical: { name: 'Mountains and rivers', slug: 'mountains-and-rivers', ask: 'Where are the great mountains, rivers and volcanoes?', one: 'Mountains, rivers and volcanoes',
     about: 'These are physical features: things made by nature, not by people. Brown areas are mountain ranges and blue lines are rivers. Tap a name to find out more.',
     care: 'This map shows some of the best-known features. There are many more! River lengths are rounded, because rivers are hard to measure exactly.',
@@ -87,3 +92,30 @@ const LANDFORMS = {
 const KINDS = { mountain: 'Mountain', volcano: 'Volcano', river: 'River', range: 'Mountain range' };
 // The named lines of latitude and longitude
 const GLOBE = [['Arctic Circle', 66.56], ['Tropic of Cancer', 23.44], ['Equator', 0], ['Tropic of Capricorn', -23.44], ['Antarctic Circle', -66.56]];
+
+// The eleven biomes, in the order of their colours: id: [name, what it is like, plants, animals, how living things are adapted, photo, what the photo shows]
+const BIOMES = {
+  rainforest: ['Tropical rainforest', 'Hot and wet all year. More kinds of plants and animals live here than in any other biome on land.', 'Tall trees packed close together, with vines and orchids', 'Orangutans in Asia, sloths in South America, chimpanzees in Africa',
+    ['Many leaves have pointed tips, so heavy rain runs off quickly.', 'Orangutans have long, strong arms for climbing from tree to tree.'], 'biomes/rainforest', 'A river through tropical rainforest'],
+  dryforest: ['Tropical dry forest', 'Hot all year, with heavy rain for some months and almost none for the rest.', 'Teak and baobab trees', 'Tigers in India, lemurs in Madagascar',
+    ['Many trees drop their leaves in the dry season to save water.', 'Baobabs store water in their fat trunks.'], 'MDG-place', 'Baobab trees in Madagascar'],
+  savanna: ['Savanna', 'Tropical grassland with scattered trees. It is warm all year, with a wet season and a dry season.', 'Tall grasses and acacia trees', 'Zebras, giraffes, lions and elephants in Africa, kangaroos in Australia',
+    ['Giraffes can reach leaves that other animals can’t.', 'Grasses grow back from their roots after a drought or a fire.'], 'KEN-place', 'Zebras and wildebeest in Kenya'],
+  hotdesert: ['Hot desert', 'Very little rain. Days can be extremely hot, but nights are often cold.', 'Cacti in the Americas, date palms near water in Africa and Asia', 'Fennec foxes, camels and scorpions',
+    ['Cacti store water in their thick stems.', 'A fennec fox loses heat through its huge ears.'], 'NAM-place', 'A sand dune in Namibia'],
+  colddesert: ['Cold desert', 'Dry like a hot desert, but winters are freezing.', 'Small tough shrubs and grasses', 'Bactrian camels, gazelles and jerboas',
+    ['Bactrian camels grow a thick winter coat, then shed it in summer.', 'Desert shrubs have deep roots to reach water, and tiny leaves that lose very little.'], 'biomes/cold-desert', 'The Gobi Desert in Mongolia'],
+  mediterranean: ['Mediterranean', 'Hot, dry summers and mild, wet winters. This is the natural biome of Cyprus.', 'Olive trees, pines, tough shrubs, and herbs such as thyme', 'Mouflon in Cyprus, lizards, tortoises and eagles',
+    ['Olive leaves are small and tough, so they lose little water in summer.', 'Many plants do most of their growing in the wetter, cooler months.'], 'ZAF-place', 'Table Mountain in South Africa. This biome is found there too.'],
+  temperate: ['Temperate forest', 'Four seasons, with rain through the year.', 'Oak, beech and maple trees. In some places, conifers', 'Deer, foxes, badgers and owls',
+    ['Many trees drop their leaves in autumn, then grow new ones in spring.', 'Hedgehogs hibernate through the winter, when food is hard to find.'], 'biomes/temperate-forest', 'A beech wood in autumn'],
+  grassland: ['Cool grassland', 'Too dry, or too high up, for many trees. It includes the prairies of North America, the steppes of Asia and high mountain meadows.', 'Grasses and wild flowers', 'Bison in North America, wild horses and marmots in Asia',
+    ['Long roots help grasses to find water, and to survive being eaten.', 'Marmots dig burrows, because there are few trees to hide behind.'], 'MNG-place', 'Grassland in Mongolia'],
+  taiga: ['Taiga', 'Also called boreal forest. Winters are long and snowy, and summers are short. It is the largest forest on Earth.', 'Pine, spruce and fir trees', 'Moose, brown bears, lynx and reindeer',
+    ['Snow slides off the sloping branches of spruce and fir trees.', 'Brown bears spend the coldest months asleep in a den.'], 'FIN-animal', 'A reindeer in the snowy forest of Finland'],
+  tundra: ['Tundra', 'Cold and windy, with almost no trees. Below the surface, much of the ground stays frozen all year.', 'Mosses, lichens and tiny shrubs', 'Reindeer, Arctic foxes, musk oxen and snowy owls',
+    ['Plants grow close to the ground, out of the wind.', 'Many Arctic foxes turn white in winter, so they are hard to see in the snow.'], 'GRL-animal', 'A polar bear walking along a shore in the Arctic'],
+  ice: ['Ice', 'Covered in ice all year. Most of Antarctica and Greenland looks like this.', 'Almost none', 'Hardly any live on the ice itself. Penguins and seals live around the edge of Antarctica',
+    ['Seals and penguins have a thick layer of fat to keep them warm.', 'Emperor penguins huddle together and take turns in the middle.'], 'GRL-place', 'Ice in Greenland'],
+};
+THEMES.biomes.zones = Object.values(BIOMES);

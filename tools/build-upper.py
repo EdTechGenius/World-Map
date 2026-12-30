@@ -1,12 +1,14 @@
-"""Builds data/upper.json and data/climate.webp, the figures and layers for years 4 to 6.
+"""Builds data/upper.json, data/climate.webp and data/biomes.webp, the figures and layers for years 4 to 6.
 
-Usage: python3 tools/build-upper.py CACHE_FOLDER      (needs numpy and Pillow; downloads whatever is not in the folder)
+Usage: python3 tools/build-upper.py CACHE_FOLDER      (needs numpy, Pillow and pyshp; downloads whatever is not in the folder)
 
 Nothing here is written from memory: every number comes from one of the sources below, with its year.
   Income, population, life expectancy, factory goods: World Bank, World Development Indicators (CC BY 4.0)
   Population and life expectancy where the World Bank has none: UN World Population Prospects 2024, via Our World in Data
   Farm, fish and fuel figures: FAO and Energy Institute / Ember, via Our World in Data (CC BY 4.0)
   Climate: Koeppen-Geiger zones, Rubel et al., from the kgcpy package (koppen.png in the folder is its kmz_int_reshape.png)
+  Biomes: RESOLVE Ecoregions 2017 (CC BY 4.0): unzip https://storage.googleapis.com/teow2016/Ecoregions2017.zip into the folder.
+    Its 14 biomes are grouped into 11 for children. Deserts are split into hot and cold with the climate zones above.
   Rivers, lakes and mountain ranges: Natural Earth (public domain)
 """
 import csv, json, math, os, re, sys, urllib.request
@@ -105,6 +107,29 @@ for _ in range(14):                              # carry each zone a little way 
     for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): out = np.where(out == 0, np.roll(out, (dy, dx), (0, 1)), out)
 COL = [(0, 0, 0, 0), *[tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for c in json.load(open(f'{ROOT}/data/climate-colours.json'))]]
 Image.fromarray(np.array(COL, np.uint8)[out], 'RGBA').save(f'{ROOT}/data/climate.webp', lossless=True, method=6)
+import shapefile
+#        1 rainforest, 2 dry forest, 3 savanna, 4 hot desert, 5 cold desert, 6 Mediterranean, 7 temperate forest, 8 grassland, 9 taiga, 10 tundra, 11 ice
+GROUP = {1: 1, 14: 1, 2: 2, 3: 2, 7: 3, 9: 3, 13: 4, 12: 6, 4: 7, 5: 7, 8: 8, 10: 8, 6: 9, 11: 10}
+im = Image.new('L', (w, h)); dr = ImageDraw.Draw(im); im2 = np.zeros((h, w), np.uint8); wet = np.zeros((h, w), bool)
+shp = shapefile.Reader(os.path.join(C, 'Ecoregions2017'), encoding='latin1')
+for sr in shp.iterShapeRecords():
+    b = 11 if sr.record['ECO_NAME'] == 'Rock and Ice' else GROUP[int(sr.record['BIOME_NUM'])]; q = np.array(sr.shape.points); cut = list(sr.shape.parts) + [len(q)]
+    ring = [q[i:j] for i, j in zip(cut, cut[1:])]; area = [((r[:-1, 0] * r[1:, 1] - r[1:, 0] * r[:-1, 1]).sum()) for r in ring]
+    lay = Image.new('1', (w, h)); ld = ImageDraw.Draw(lay)
+    for r, a in sorted(zip(ring, area), key=lambda t: -abs(t[1])):          # outlines run clockwise, holes the other way
+        for shift in ((0,) if r[:, 0].min() > -169 else (0, 360)):           # the map is cut at 169 degrees west
+            lon_ = r[:, 0] + shift
+            if lon_.max() < -169 or lon_.min() > 191: continue
+            x, y = project(np.clip(lon_, -169, 191), np.clip(r[:, 1], -90, 90)); ld.polygon([(float(u), float(v)) for u, v in zip((x - X0) / K, (y - Y0) / K)], fill=1 if a < 0 else 0)
+    lay = np.array(lay); im2 = np.where(lay, b, im2).astype(np.uint8); wet = np.where(lay, int(sr.record['BIOME_NUM']) == 9, wet)
+im2 = np.where(wet, np.where(np.abs(lat)[:, None] < 23.5, 3, 8), im2).astype(np.uint8)   # wetlands count as savanna only in the tropics
+cold = np.isin(np.where(np.arange(256) < 33, np.arange(256), 0)[np.array(Image.open(os.path.join(C, 'koppen.png')))][np.clip(((90 - lat) / 180 * src.shape[0]).astype(int), 0, src.shape[0] - 1)[:, None], (((lon + 180) % 360) / 360 * src.shape[1]).astype(int) % src.shape[1]], [6, 8, *range(13, 32)])
+im2 = np.where((im2 == 4) & cold, 5, im2).astype(np.uint8)
+for _ in range(30):
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): im2 = np.where(im2 == 0, np.roll(im2, (dy, dx), (0, 1)), im2)
+COLB = [(0, 0, 0, 0), *[tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for c in json.load(open(f'{ROOT}/data/biome-colours.json'))]]
+Image.fromarray(np.array(COLB, np.uint8)[im2], 'RGBA').save(f'{ROOT}/data/biomes.webp', lossless=True, method=6)
+size = {}                                        # how much of each biome every country holds
 def rings(d):
     for part in re.findall(r'M([^z]*)z', d):
         a, b = part.split('l'); n = np.array([int(v) for v in re.findall(r'-?\d+', a + ' ' + b)]).reshape(-1, 2); yield np.cumsum(n, 0)
@@ -114,10 +139,14 @@ for p in places:
     yy, xx = np.nonzero(np.array(im)); gx, gy = ((xx * k + x0 - X0) / K).astype(int), ((yy * k + y0 - Y0) / K).astype(int); ok = (gx >= 0) & (gx < w) & (gy >= 0) & (gy < h)
     n = np.bincount(out[gy[ok], gx[ok]], minlength=6)[1:]
     if n.sum(): land.setdefault(p['id'], {})['climate'] = [int(round(v)) for v in 100 * n / n.sum()]
+    n = np.bincount(im2[gy[ok], gx[ok]], minlength=12)[1:]
+    if n.sum(): land.setdefault(p['id'], {})['biomes'] = [int(round(v)) for v in 100 * n / n.sum()]; size[p['id']] = n * k * k
+total = sum(size.values()); print('biomes', [int(round(v)) for v in 100 * total / total.sum()])
+where = [[i for i, v in sorted(size.items(), key=lambda t: -t[1][b])[:6] if v[b] / total[b] > .01] for b in range(11)]; print(where)
 
-json.dump({'land': land, 'world': world, 'make': make, 'rivers': big, 'streams': small, 'lakes': lakes, 'ranges': ranges, 'climateBox': BOX}, open(f'{ROOT}/data/upper.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump({'land': land, 'world': world, 'make': make, 'rivers': big, 'streams': small, 'lakes': lakes, 'ranges': ranges, 'climateBox': BOX, 'biomes': {'share': [int(round(v)) for v in 100 * total / total.sum()], 'where': where}}, open(f'{ROOT}/data/upper.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 real = [p['id'] for p in places if p['real']]
-for k in ('income', 'people', 'life', 'climate'): print(k, 'no data for', [i for i in real if k not in land.get(i, {})])
+for k in ('income', 'people', 'life', 'climate', 'biomes'): print(k, 'no data for', [i for i in real if k not in land.get(i, {})])
 for i in ('CYP', 'EGY', 'KEN', 'GBR', 'RUS', 'BRA', 'IND'): print(i, land[i])
 for k, v in make.items(): print(k, v['year'], list(v['share'].items())[:4])
 print(world, {k: len(v) for k, v in big.items()}, len(small), len(lakes), len(ranges), os.path.getsize(f'{ROOT}/data/upper.json') // 1024, 'KB', os.path.getsize(f'{ROOT}/data/climate.webp') // 1024, 'KB')
