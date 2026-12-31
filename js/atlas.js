@@ -42,7 +42,8 @@ const frame = (b, pad = .1, open = !$('card').hidden) => {     // centre a box i
 };
 const fly = to => {
     if (!ready) return; land(); stale = false; const from = { ...cam };
-  if (calm.matches) { cam = to; settle(); return; }
+  if (calm.matches || !front.view) {   // with no finished picture to move, go straight there and draw it
+    cam = to; settle(); return; }
   // One continuous swoop: out, across and in (van Wijk and Nuij's smooth zoom)
   const rho = 1.25, dx = to.x - from.x, dy = to.y - from.y, d = Math.hypot(dx, dy), w0 = from.w, w1 = to.w; let S, at;
   if (d < w0 * 1e-4) { S = Math.log(w1 / w0) / rho; at = s => ({ x: from.x + dx * s / (S || 1), y: from.y + dy * s / (S || 1), w: w0 * Math.exp(rho * s) }); }
@@ -78,6 +79,7 @@ const usePlate = (canvas, p, v) => {
 const dress = () => { const p = plates['world' + (mode && '-' + mode)] || plates.world; if (p && p.img.complete && globe.from !== p) { usePlate(globe, p, frame(WORLD, 0, false)); globe.from = p; } }; // the whole world lies underneath
 let job = null;
 const chore = () => {                       // while nobody is touching the map: redraw a stretched picture sharply, one small slice at a time
+  if (sharp) return;                          // the last sharp picture is still fading in, and must not be drawn over
   if (retier) { retier = false; return size(); }
   if (calm.matches || !front.soft || (front.soft < 1.35 && front.soft > .6)) return; job ||= painting(back, cam, scene(), 20000); if (!job()) return;
   job = null; const f = { fade: back.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, fill: 'both' }) }; back.style.zIndex = 2; front.style.zIndex = 1; sharp = f; f.fade.onfinish = () => { if (sharp !== f) return; sharp = null; [front, back] = [back, front]; tidy(); };
@@ -151,7 +153,7 @@ let RELIEFS = [], SEANAMES = [];
 const OVER = 1.2;
 const painting = (canvas, view, q = scene(), slice = 60000) => {        // draws one slice each time it is called, and returns true when the picture is finished
   const v = { x: view.x, y: view.y, w: view.w * OVER }, art = drawLand(q, slice); canvas.view = null; canvas.soft = 0;
-  return () => { const keep = [cam, W, H]; cam = v; W *= OVER; H *= OVER; g = canvas.getContext('2d'); const { done } = art.next(); [cam, W, H] = keep; if (done) canvas.view = { ...view }; return done; };
+  return () => { const keep = [cam, W, H]; cam = v; W *= OVER; H *= OVER; g = canvas.getContext('2d'); let done; try { ({ done } = art.next()); } finally { [cam, W, H] = keep; } if (done) canvas.view = { ...view }; return done; };
 };
 const paintTo = (canvas, view) => { const step = painting(canvas, view); while (!step()); };
 const feather = (g, W, H) => {
