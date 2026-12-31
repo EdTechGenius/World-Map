@@ -143,9 +143,23 @@ const recolour = () => { stale = true; };
 
 /* ---------- drawing the land ---------- */
 const relief = {
-  peak(c, s) { c.beginPath(); c.moveTo(-s, .5 * s); c.lineTo(-.1 * s, -.8 * s); c.lineTo(.9 * s, .5 * s); c.closePath(); c.fillStyle = '#c9b391'; c.fill(); c.beginPath(); c.moveTo(-.1 * s, -.8 * s); c.lineTo(.9 * s, .5 * s); c.lineTo(.15 * s, .5 * s); c.fillStyle = '#8f7660'; c.fill(); c.beginPath(); c.moveTo(-.1 * s, -.8 * s); c.lineTo(-.45 * s, -.28 * s); c.lineTo(-.15 * s, -.4 * s); c.lineTo(.02 * s, -.22 * s); c.lineTo(.3 * s, -.28 * s); c.closePath(); c.fillStyle = '#fffaf0'; c.fill(); c.beginPath(); c.moveTo(-s, .5 * s); c.lineTo(-.1 * s, -.8 * s); c.lineTo(.9 * s, .5 * s); c.stroke(); },
-  fir(c, s) { for (const d of [-.45, .45]) { c.beginPath(); c.moveTo(d * s, -.7 * s); c.lineTo((d + .38) * s, .4 * s); c.lineTo((d - .38) * s, .4 * s); c.closePath(); c.fillStyle = '#4a7a5b'; c.fill(); c.stroke(); } },
-  tree(c, s) { for (const [x, y] of [[-.4, 0], [.42, .05], [0, -.3]]) { c.beginPath(); c.arc(x * s, y * s, .42 * s, 0, 7); c.fillStyle = '#6d9a54'; c.fill(); c.stroke(); } },
+  // drawn like the symbols on an old engraved map: a small range with its far side shaded, and trees with trunks
+  peak(c, s) {
+    for (const [x, y, h] of [[-.75, .3, .72], [.78, .34, .66], [0, .5, 1.25]]) {
+      const X = v => (x + v * h) * s, Y = v => (y - v * h) * s;
+      c.beginPath(); c.moveTo(X(-.62), Y(0)); c.lineTo(X(-.3), Y(.52)); c.lineTo(X(-.2), Y(.6)); c.lineTo(X(0), Y(1)); c.lineTo(X(.17), Y(.66)); c.lineTo(X(.3), Y(.5)); c.lineTo(X(.62), Y(0)); c.closePath(); c.fillStyle = '#f3e7cb'; c.fill();
+      c.beginPath(); c.moveTo(X(0), Y(1)); c.lineTo(X(.17), Y(.66)); c.lineTo(X(.3), Y(.5)); c.lineTo(X(.62), Y(0)); c.lineTo(X(.12), Y(0)); c.lineTo(X(.02), Y(.36)); c.lineTo(X(.1), Y(.58)); c.closePath(); c.fillStyle = '#b39a7b'; c.fill();
+      c.beginPath(); c.moveTo(X(-.62), Y(0)); c.lineTo(X(-.3), Y(.52)); c.lineTo(X(-.2), Y(.6)); c.lineTo(X(0), Y(1)); c.lineTo(X(.17), Y(.66)); c.lineTo(X(.3), Y(.5)); c.lineTo(X(.62), Y(0)); c.stroke();
+    }
+  },
+  fir(c, s) { for (const [x, y] of [[-.5, .2], [.5, .25], [0, .5]]) { c.beginPath(); c.moveTo(x * s, y * s); c.lineTo(x * s, (y + .22) * s); c.stroke(); c.beginPath(); c.moveTo(x * s, (y - 1.05) * s); c.lineTo((x + .34) * s, y * s); c.lineTo((x - .34) * s, y * s); c.closePath(); c.fillStyle = '#4a7a5b'; c.fill(); c.stroke(); } },
+  tree(c, s) {
+    const w = c.lineWidth; for (const [x, y] of [[-.68, .3], [.68, .34], [0, .6]]) {
+      c.beginPath(); c.moveTo(x * s, (y - .4) * s); c.lineTo(x * s, (y + .08) * s); c.lineWidth = w * 1.8; c.stroke();
+      const leaves = [[-.24, -.5, .22], [.24, -.5, .22], [-.13, -.8, .24], [.15, -.78, .22], [0, -.55, .26]]; c.beginPath(); for (const [i, j, r] of leaves) { c.moveTo((x + i + r) * s, (y + j) * s); c.arc((x + i) * s, (y + j) * s, r * s, 0, 7); } c.lineWidth = w * 2; c.stroke(); c.fillStyle = '#6d9a54'; c.fill();
+      c.beginPath(); c.arc((x + .1) * s, (y - .62) * s, .24 * s, .1, 1.5); c.lineWidth = w * .8; c.stroke();
+    } c.lineWidth = w;
+  },
   dune(c, s) { c.beginPath(); c.moveTo(-s, .25 * s); c.quadraticCurveTo(-.4 * s, -.5 * s, .1 * s, .1 * s); c.quadraticCurveTo(.5 * s, -.3 * s, s, .25 * s); c.stroke(); },
 };
 let RELIEFS = [], SEANAMES = [];
@@ -191,7 +205,7 @@ const drawLand = function* (q, slice) {
   if (theme === 'quakes' || (theme === 'tectonics' && q.up.shakes)) { g.save(); if (theme === 'tectonics') { g.beginPath(); g.rect(WORLD[0], WORLD[1], WORLD[2] - WORLD[0], WORLD[3] - WORLD[1]); g.clip(); } shocks(k, q); g.restore(); }
   if (q.up?.lines) globeLines(k);
   const s = Math.max(6, Math.min(26, 900 * k)) * (W < 700 ? .75 : 1);
-  g.strokeStyle = INK; g.lineCap = 'round'; g.globalAlpha = lift ? .55 : .9;
+  g.strokeStyle = INK; g.lineCap = 'round';
   for (const [kind, x, y] of theme ? [] : RELIEFS) { const [sx, sy] = scr(x, y); if (sx < -30 || sy < -30 || sx > W + 30 || sy > H + 30) continue; g.setTransform(dpr, 0, 0, dpr, dpr * sx, dpr * sy); g.lineWidth = Math.max(.7, s / 14); relief[kind](g, s); }
   // the edges fade away, so that no square shows while the map moves; they lie outside the screen once it has landed
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; if (!q.plain) feather(g, W, H);
@@ -211,6 +225,26 @@ const text = (s, x, y, px, o = {}) => {
 // Real animals, cut out of photographs with a paper edge. All of them cover about the same area, so none looks tiny.
 const fit = (id, z) => { const [, , w, h] = cuts[id], f = Math.min(z / Math.sqrt(w * h), z * 1.35 / Math.max(w, h)); return [w * f, h * f]; };
 const beast = (id, x, y, z) => { const [w, h] = fit(id, z); a.drawImage(herd, ...cuts[id], x - w / 2, y - h / 2, w, h); };
+// An old sailing ship goes round the world the way the clippers did in the 1800s: down the Atlantic, past Africa and Australia, and home round Cape Horn
+const hull = new Image(); hull.onload = () => dirty = true; hull.src = 'data/ship.webp';
+const EDGE = 113000, VOYAGE = (() => {
+  const l = [[-40, 40], [-33, 24], [-28, 4], [-22, -18], [-8, -36], [14, -43], [45, -40], [72, -33], [98, -36], [118, -43], [146, -50], [172, -54]].map(q => project(...q)), y = project(0, -52)[1];
+  const m = [[-135, -60], [-100, -64], [-66, -60], [-48, -50], [-31, -34], [-27, -14], [-34, 8], [-52, 24], [-52, 35], [-40, 40]].map(q => project(...q)), out = []; let far = 0;
+  for (const q of [[...l, [EDGE, y]], [[-EDGE, y], ...m]]) for (let i = 0; i < q.length - 1; i++) for (let j = 0; j < 20; j++) {
+    const [a, b, c, d] = [q[i - 1] || q[i], q[i], q[i + 1], q[i + 2] || q[i + 1]], u = j / 20, [x, y] = [0, 1].map(n => .5 * (2 * b[n] + (c[n] - a[n]) * u + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * u * u + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * u ** 3));
+    const o = out.at(-1), gone = o ? Math.hypot(x - o[0], y - o[1]) : 0; far += gone > EDGE ? 0 : gone; out.push([x, y, far]);
+  }
+  return out;
+})();
+let faces = 1;
+const sail = (t, big) => {
+  if (!hull.naturalWidth) return; const far = ((t + 24000) * 1.35) % VOYAGE.at(-1)[2], i = Math.max(1, VOYAGE.findIndex(q => q[2] > far)), [p, q] = [VOYAGE[i - 1], VOYAGE[i]], u = (far - p[2]) / (q[2] - p[2] || 1), jump = Math.abs(q[0] - p[0]) > EDGE;
+  const [x, y] = jump ? scr(q[0], q[1]) : scr(p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u), h = 92 * big, w = h * hull.naturalWidth / hull.naturalHeight, way = jump ? 1 : (q[0] - p[0]) / (q[2] - p[2] || 1);
+  const want = way > .12 ? 1 : way < -.12 ? -1 : Math.sign(faces) || 1; faces = t ? faces + Math.max(-.14, Math.min(.14, want - faces)) : 1;   // it turns round like a paper cut-out
+  const foot = h * .42; a.save(); a.translate(x, y + (t ? Math.sin(t / 800) * 1.5 : 0)); a.lineWidth = 1.6; a.strokeStyle = '#fff8e8'; a.lineCap = 'round';
+  a.save(); a.translate(0, foot); a.rotate(t ? Math.sin(t / 1100) * .035 : 0); a.scale(faces, 1); a.drawImage(hull, -w / 2, -foot - h / 2, w, h); a.restore();
+  for (const [n, d] of [[.52, 0], [.34, 5 * big]]) { a.beginPath(); a.ellipse(0, foot + d, w * n, 5 * big, 0, .15, Math.PI - .15); a.stroke(); } a.restore();
+};
 // Beside a big continent name an animal may move over, but it never leaves its own country
 const AROUND = [[0, 0]]; for (const d of [30, 50, 70, 95]) for (let i = 0; i < 12; i++) AROUND.push([d * Math.sin(i * Math.PI / 6), d * Math.cos(i * Math.PI / 6)]);
 const inside = (p, x, y) => probe.isPointInPath(p.loP, ...unscr(x, y));
@@ -221,10 +255,7 @@ const drawLife = t => {
   const small = Math.max(16, 17 * big);
   if (!here) for (const [s, x, y] of upper && !cont ? [] : SEANAMES) { const [sx, sy] = scr(x, y), px = Math.min(34, Math.max(W < 700 ? 11 : 17, 2100 * k)); if (sx > 90 && sx < edge - 90 && sy > 24 && sy < H - 24) text(s, sx, sy, px, { fell: 1, it: 1, c: '#1f5f6b' }); }
   if (!cont && !here && !upper && W > 600) {
-    const still = calm.matches, p = ((still ? 20000 : t) / 90000) % 1, [x, y] = project(-60 + 44 * p, 40 - 6 * Math.sin(p * 6)), [sx, sy] = scr(x, y), bob = still ? 0 : Math.sin(t / 700) * 1.5, z = 20 * big;
-    a.save(); a.translate(sx, sy + bob); a.rotate(still ? 0 : Math.sin(t / 900) * .05); a.lineWidth = 1.3; a.strokeStyle = INK; a.lineJoin = 'round';
-    a.fillStyle = '#fff8e8'; for (const [dx, h] of [[-.45, .95], [.3, 1.2]]) { a.beginPath(); a.moveTo(dx * z, -h * z); a.quadraticCurveTo((dx + .75) * z, -.55 * z, dx * z, -.1 * z); a.closePath(); a.fill(); a.stroke(); }
-    a.fillStyle = '#b83a2e'; a.beginPath(); a.moveTo(-z, 0); a.lineTo(z, 0); a.quadraticCurveTo(.8 * z, .5 * z, .4 * z, .5 * z); a.lineTo(-.6 * z, .5 * z); a.closePath(); a.fill(); a.stroke(); a.restore();
+    const still = calm.matches; sail(still ? 0 : t, big);
     const w = project(-118, -34), [wx, wy] = scr(...w), ws = 84 * big; whale = [wx, wy, ws];
     // a whale's tail stands out of the sea, and slaps down under the water when it is tapped
     const [ww, wh] = fit('WHA', ws), sea = wy + ws * .4, up = t < spout ? Math.sin((spout - t) / 1600 * Math.PI) : 0, low = wh * (.12 + up) + (still ? 0 : Math.sin(t / 1100) * 2);
@@ -496,9 +527,29 @@ const found = yes => {
   else say(yes ? `Yes! You found ${the(nameOf(q.kind, q.id))}.` : `Here is ${the(nameOf(q.kind, q.id))}.`, '', next);
   stamps(); $('stamp').hidden = !yes; recolour(); fly(target()); $('quest').querySelector('[data-next]').focus({ preventScroll: true });
 };
+// The last page of a game is an open passport, with a stamp of its own shape and ink for each place
+const INKS = ['#1f4e79', '#a3282d', '#2f6b3f', '#5b3a7d', '#8a4b12'];
+const inked = (id, ink) => { const [x, y, w, h] = cuts[id], c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d'); q.drawImage(herd, x, y, w, h, 0, 0, w, h);
+  const m = q.getImageData(0, 0, w, h), d = m.data, [R, G, B] = [1, 3, 5].map(i => parseInt(ink.slice(i, i + 2), 16)); for (let i = 0; i < d.length; i += 4) { const v = 1 - (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255; d[i + 3] *= Math.max(0, Math.min(1, (v - .12) * 1.5)); d[i] = R; d[i + 1] = G; d[i + 2] = B; }
+  q.putImageData(m, 0, 0); return c.toDataURL(); };
+const visa = (kind, id, i, yes) => {
+  const ink = INKS[i], name = (kind === 'animals' ? PAGES[id][2][0] : nameOf(kind, id)).toUpperCase(), day = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+  const word = !yes ? 'SEEN' : kind === 'animals' ? 'SPOTTED' : 'ARRIVED', size = (w, most) => Math.min(most, w / name.length / .66);
+  const at = (x, y, w, h) => { const p = `x="${x}" y="${y}" width="${w}" height="${h}"`; if (kind === 'animals') return `<image ${p} href="${inked(id, ink)}"/>`; if (kind === 'continents') return shape(id).replace('<svg', `<svg ${p}`);
+    const q = byId[id], b = q.box, m = Math.max(b[2] - b[0], b[3] - b[1]) * .04; return `<svg ${p} viewBox="${b[0] - m} ${b[1] - m} ${b[2] - b[0] + 2 * m} ${b[3] - b[1] + 2 * m}"><path d="${q.hi.length < 9000 ? q.hi : q.lo}"/></svg>`; };
+  const line = (s, x, y, px, bold) => `<text x="${x}" y="${y}" font-size="${px}"${bold ? ' font-weight="700"' : ''}>${esc(s)}</text>`;
+  const box = 'fill="none" stroke="currentColor"';
+  const art = [
+    `<g filter="url(#worn)"><circle cx="120" cy="100" r="92" ${box} stroke-width="5"/><circle cx="120" cy="100" r="83" ${box} stroke-width="1.5"/></g>${line(word, 120, 42, 15)}${at(75, 47, 90, 56)}${line(name, 120, 130, size(148, 28), 1)}${line(day, 120, 154, 15)}`,
+    `<g filter="url(#worn)"><rect x="7" y="30" width="226" height="140" rx="10" ${box} stroke-width="5"/><path d="M8 64H232M8 138H232" ${box} stroke-width="2"/></g>${line(name, 120, 56, size(200, 25), 1)}${at(18, 70, 96, 62)}${line(word, 172, 98, 20, 1)}${line('OUR ATLAS', 172, 122, 14)}${line(day, 120, 160, 17)}`,
+    `<g filter="url(#worn)"><ellipse cx="120" cy="100" rx="114" ry="80" ${box} stroke-width="5"/><ellipse cx="120" cy="100" rx="105" ry="71" ${box} stroke-width="1.5" stroke-dasharray="5 4"/></g>${line(word, 120, 51, 15)}${at(75, 55, 90, 50)}${line(name, 120, 130, size(172, 28), 1)}${line(day, 120, 152, 14)}`,
+    `<g filter="url(#worn)"><path d="M62 12H178L232 100L178 188H62L8 100Z" ${box} stroke-width="5" stroke-linejoin="round"/><path d="M67 21H173L221 100L173 179H67L19 100Z" ${box} stroke-width="1.5"/></g>${line(word, 120, 41, 15)}${at(75, 46, 90, 50)}${line(name, 120, 123, size(172, 28), 1)}${line(day, 120, 150, 15)}`,
+    `<g filter="url(#worn)"><path d="M26 24H214A18 18 0 0 0 232 42V158A18 18 0 0 0 214 176H26A18 18 0 0 0 8 158V42A18 18 0 0 0 26 24Z" ${box} stroke-width="5"/><path d="M128 40V126M20 134H220" ${box} stroke-width="1.5"/></g>${at(20, 40, 100, 86)}${line(word, 176, 68, 17, 1)}${line(day.slice(0, 6), 176, 94, 19)}${line(day.slice(-4), 176, 118, 19)}${line(name, 120, 162, size(196, 27), 1)}`][i];
+  return `<svg class="visa" viewBox="0 0 240 200" style="color:${ink}" aria-hidden="true">${art}</svg>`;
+};
 const finish = () => {
   const { kind, ids, got } = quest, n = got.filter(Boolean).length; stop();
-  $('play').innerHTML = `<h2>${n === ROUNDS ? 'You found all five!' : n ? `You found ${['', 'one', 'two', 'three', 'four'][n]} out of five!` : 'Now you know five more places!'}</h2><p>Tap one to read about it.</p><div class="haul">${ids.map((id, i) => `<button data-see="${id}" class="${got[i] ? 'got' : ''}"><span>${token(kind, id)}</span>${esc(kind === 'animals' ? PAGES[id][2][0] : nameOf(kind, id))}</button>`).join('')}</div><button data-game="${kind}" class="gold">Play again</button><button data-choose>Pick another game</button><button data-bye>Back to the map</button>`;
+  $('play').innerHTML = `<h2>${n === ROUNDS ? 'You found all five!' : n ? `You found ${['', 'one', 'two', 'three', 'four'][n]} out of five!` : 'Now you know five more places!'}</h2><p>Tap a stamp to read about it.</p><div class="haul">${ids.map((id, i) => `<button data-see="${id}" class="${got[i] ? 'got' : ''}" aria-label="${esc(kind === 'animals' ? PAGES[id][2][0] : nameOf(kind, id))}">${visa(kind, id, i, got[i])}${kind === 'countries' ? flag(byId[id]) : ''}</button>`).join('')}</div><button data-game="${kind}" class="gold">Play again</button><button data-choose>Pick another game</button><button data-bye>Back to the map</button>`;
   $('play').showModal();
 };
 const leave = () => { hush(); quest = null; document.body.classList.remove('playing'); for (const i of ['stop', 'stamps', 'quest', 'stamp']) $(i).hidden = true; $('home').textContent = 'Whole world'; dirty = true; };

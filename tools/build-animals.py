@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FULL = {'CHN': 15073098, 'GRL': 6642081, 'IND': 5107270, 'ISL': 11060491, 'USA': 7824827, 'BRA': 434041, 'WHA': 16159290}
 SAME = 'ALB ARE ARG AUS BEL BGR BOL CAN CHE COL CRI CYP CZE DEU DNK DZA ECU EGY ESP EST FIN FRA GBR GTM HRV IDN ITA JPN KAZ KEN KHM LBN LTU MDG MEX MLT MYS NAM NPL PER PHL POL ROU RUS SAU SEN SRB THA TUR URY WSM ZAF'.split()
 SIZE, EDGE, WIDE = 230, 5, 2048   # longest side, cream paper edge, sheet width
+if len(sys.argv) > 3: FULL, SAME = {'SHIP': 12685010}, []   # add the word ship to the command to make data/ship.webp instead
 
 def photo(k):
     if k not in FULL: return Image.open(f'{HERE}/photos/{k}-animal.jpg').convert('RGB')
@@ -53,6 +54,7 @@ def cut(k):
 
 if __name__ == '__main__':
     done = sorted(((k, cut(k)) for k in SAME + list(FULL)), key=lambda t: -t[1].height)
+    if 'SHIP' in FULL: done[0][1].save(f'{HERE}/data/ship.webp', quality=88, method=6); sys.exit(print('ship', done[0][1].size))
     x = y = row = 0; at = {}
     for k, i in done:
         if x + i.width > WIDE: x, y, row = 0, y + row, 0
