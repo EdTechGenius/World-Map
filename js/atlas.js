@@ -366,7 +366,7 @@ const act = (k, from) => {
   k ? ACTS.open(k, from) : ACTS.menu();
 };
 const invite = (k, words, from = '') => `<button data-act="${k}" data-from="${from}" class="wide">${words}</button>`;
-const invites = id => id === 'KEN' ? invite('life', 'Everyday life in Kenya') + invite('giraffe', 'Feed the giraffe') : id === 'CYP' ? invite('rock', 'Explore Aphrodite’s Rock') : '';
+const invites = id => id === 'CYP' ? invite('rock', 'Explore Aphrodite’s Rock') : '';
 
 /* ---------- the page that slides in ---------- */
 const people = n => { if (n < 50) return 'Hardly anyone'; const r = v => v < 10 ? Math.round(v) : Math.round(v / (v < 100 ? 1 : 10)) * (v < 100 ? 1 : 10);
@@ -782,7 +782,7 @@ const study = () => {
   const top = back => `<div class="top"><button data-back>${back}</button>${'speechSynthesis' in window ? '<button data-read>Read to me</button>' : ''}<button data-shut aria-label="Close this page"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>`, away = upper.zone ? `Back to ${CONTINENTS[upper.zone].name}` : 'Whole world';
   if (BIOMES[upper.spot]) {
     const f = BIOMES[upper.spot], i = Object.keys(BIOMES).indexOf(upper.spot), n = U.biomes.share[i], places = U.biomes.where[i].filter(c => c !== 'ATA');
-    el.innerHTML = top('Whole world') + `<div class="title"><i class="chip" style="background:${t.hues[i]}"></i><div><h2>${f[0]}</h2><p>About ${n}% of the world’s land</p></div></div><p class="say">${f[1]}</p><button class="shot" data-look="photos/${f[5]}.jpg" data-name="${f[0]}" data-say="${f[6]}"><img src="photos/${f[5]}.jpg" alt=""><small>${f[6]}</small></button>${upper.spot === 'savanna' ? invite('giraffe', 'Feed the giraffe') : ''}` +
+    el.innerHTML = top('Whole world') + `<div class="title"><i class="chip" style="background:${t.hues[i]}"></i><div><h2>${f[0]}</h2><p>About ${n}% of the world’s land</p></div></div><p class="say">${f[1]}</p><button class="shot" data-look="photos/${f[5]}.jpg" data-name="${f[0]}" data-say="${f[6]}"><img src="photos/${f[5]}.jpg" alt=""><small>${f[6]}</small></button>` +
       `${facts([...BIOMEFACTS[upper.spot], ['Plants', f[2]], ['Animals', f[3]]])}<h3>How life is adapted here</h3><ul class="adapt">${f[4].map(x => `<li>${x}</li>`).join('')}</ul><h3>${places.length > 2 ? 'Countries with the most of it' : 'Find it in'}</h3><div class="names">${places.map(c => `<button data-p="${c}">${flag(byId[c])}${esc(byId[c].name)}</button>`).join('')}</div>`;
     speech = `${f[0]}. ${f[1]} ${BIOMEFACTS[upper.spot].map(r => r.join(': ')).join('. ')}. Plants: ${f[2]}. Animals: ${f[3]}. ${f[4].join(' ')}`;
   } else if (EDGES[upper.spot]) {
@@ -798,7 +798,7 @@ const study = () => {
     speech = `${p[0]}. ${p.slice(3).map(plain).join(' ')}`;
   } else if (upper.spot) {
     const [kind, f] = spotOf(upper.spot), belt = Math.abs(f[2]) < 23.44 ? 'In the Tropics' : Math.abs(f[2]) > 66.56 ? 'In the polar region' : 'In the mid-latitudes', long = kind === 'river' || kind === 'range';
-    el.innerHTML = top('Whole world') + `<div class="title"><div><h2>${f[0]}</h2><p>${KINDS[kind]}</p></div></div>${f[3] ? `<p class="big">${f[3][0].toUpperCase() + f[3].slice(1)}</p>` : ''}<p class="say">${f[4]}</p>${shotOf(upper.spot)}${kind === 'volcano' && !/nyiragongo|erebus/.test(upper.spot) ? invite('volcano', 'See inside a volcano', /kilauea|fagradalsfjall/.test(upper.spot) ? 'runny' : 'thick') : ''}${FILES[upper.spot] ? facts(FILES[upper.spot][0]) + FILES[upper.spot].slice(1).map(([h, x]) => `<h3>${h}</h3><p class="say">${rich(x)}</p>`).join('') + vocabulary(FILES[upper.spot].slice(1).map(x => x[1]).join(' '), kind === 'quake' ? ['epicentre', 'magnitude'] : []) : ''}` +
+    el.innerHTML = top('Whole world') + `<div class="title"><div><h2>${f[0]}</h2><p>${KINDS[kind]}</p></div></div>${f[3] ? `<p class="big">${f[3][0].toUpperCase() + f[3].slice(1)}</p>` : ''}<p class="say">${f[4]}</p>${shotOf(upper.spot)}${kind === 'volcano' && !/nyiragongo|erebus/.test(upper.spot) ? invite('volcano', 'Build a volcano', /kilauea|fagradalsfjall/.test(upper.spot) ? 'shield' : /santorini|krakatoa/.test(upper.spot) ? 'caldera' : upper.spot === 'bromo' ? 'cinder' : 'composite') : ''}${FILES[upper.spot] ? facts(FILES[upper.spot][0]) + FILES[upper.spot].slice(1).map(([h, x]) => `<h3>${h}</h3><p class="say">${rich(x)}</p>`).join('') + vocabulary(FILES[upper.spot].slice(1).map(x => x[1]).join(' '), kind === 'quake' ? ['epicentre', 'magnitude'] : []) : ''}` +
       `<details><summary>Where is it?</summary><ul><li>${f[2] > 0 ? 'Northern' : 'Southern'} Hemisphere</li><li>${f[1] > 0 ? 'East' : 'West'} of the Prime Meridian</li><li>${belt}</li></ul>${kind === 'quake' ? '<p>This is the epicentre.</p>' : ''}${long ? '<p>This is for the middle of it. Look at the map to see how far it stretches.</p>' : ''}</details>` + (f[5].length ? `<h3>${kind === 'river' ? 'Flows through or along' : kind === 'quake' ? 'Countries to explore' : 'Found in'}</h3><div class="names">${f[5].map(i => `<button data-p="${i}">${flag(byId[i])}${esc(byId[i].name)}</button>`).join('')}</div>` : '');
     speech = `${f[0]}. ${KINDS[kind]}. ${f[3]}. ${f[4]} ${(FILES[upper.spot] || []).slice(1).map(([h, x]) => `${h}. ${plain(x)}`).join(' ')}`;
   } else if (upper.pair) {
