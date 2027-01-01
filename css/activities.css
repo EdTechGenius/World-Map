@@ -1,0 +1,34 @@
+/* The activities: one dialog over the whole atlas, with its message at the top and the picture below */
+#acts{min-height:56px;border:2px solid var(--ink);border-radius:4px;background:var(--paper);color:var(--ink);font-size:20px;font-weight:700;box-shadow:0 4px 0 var(--ink)}
+#acts:active{transform:translateY(4px);box-shadow:none}.playing #acts{display:none}
+#card .wide+.wide,#card .story+.wide{margin-top:12px}#card .wide{width:100%}
+#act{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:14px;background:var(--sea);color:var(--ink);overflow:hidden;font:inherit}
+#act[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px}
+#act header{display:flex;align-items:center;gap:20px;min-height:104px;padding:10px 18px;background:var(--paper);border:2px solid var(--ink)}
+#act header>div{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 26px;align-items:center}#act header h2{font-size:clamp(28px,2.6vw,44px)}
+#act-say{margin:0;font-size:20px;min-height:2.8em;display:grid;align-content:center}#act-say b{display:block;font:27px/1.1 Fell,Georgia,serif}
+.b,#act .tools label{min-height:52px;padding:6px 18px;border:2px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);font-weight:700}
+#act .b[aria-pressed=true],#act .gold{background:var(--gold)}#act .b:disabled{opacity:.45;cursor:default}
+#stage{position:relative;margin:6px;border:2px solid var(--ink);box-shadow:0 0 0 5px var(--paper),0 0 0 7px var(--ink);background:var(--sea);overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#act .tools{position:absolute;inset:auto 12px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}#act .tools>*{pointer-events:auto}
+#act .tools label{display:flex;align-items:center;gap:10px}#act .tools input{width:170px;height:36px;accent-color:var(--cover)}
+#stage.way .tools{right:auto;max-width:calc(100% - 400px)}
+#stage .cards,#stage .menu,#stage .photos{position:absolute;inset:0;overflow:auto}
+.cards{display:grid;place-content:safe center;justify-items:center;gap:14px;padding:18px;background:var(--paper);text-align:center}
+.cards h3{font-size:clamp(28px,3.4vw,48px)}.cards .count{margin:0;font-size:18px}.cards .say{min-height:4.2em;max-width:720px;margin:0;font-size:21px}
+.cards ol{min-height:5.8em;margin:0;padding-left:1.5em;text-align:left;font-size:23px}
+.row{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.guess{display:flex;align-items:center;gap:10px}.guess .flag{width:40px;height:30px;border:1px solid var(--ink)}
+.card{width:min(250px,42vw);padding:0;border:0;background:none;perspective:900px}.card>span:first-child{position:relative;display:grid;min-height:220px;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.3,1.5,.6,1)}
+.card i{grid-area:1/1;display:grid;place-content:center;justify-items:center;gap:10px;padding:14px;border:2px solid var(--ink);border-radius:8px;background:#fff;font-style:normal;font-weight:700;font-size:22px;line-height:1.2;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.card i+i{background:#fdeebd;transform:rotateY(180deg)}.card.up>span:first-child{transform:rotateY(180deg)}.card big{font-size:33px;line-height:1.05}.card .flag{width:128px;height:96px;border:1px solid var(--ink)}
+.nth{display:grid;place-content:center;width:40px;height:40px;border-radius:50%;background:var(--cover);color:var(--paper);font-size:22px}.four .card{width:min(210px,42vw)}
+.photos{display:grid;grid-template:1fr 1fr/1fr 1fr;gap:12px;padding:12px;background:#e9dcc2}.photos button{display:flex;flex-direction:column;padding:0;border:8px solid #fff;background:#fff;box-shadow:0 2px 6px #3a2a2255;overflow:hidden}
+.photos img{flex:1;min-height:0;height:0;width:100%;object-fit:cover}.photos span{width:100%;padding:8px 10px 2px;text-align:left;font-weight:700;font-size:21px;line-height:1.25}.photos small{display:none;font-size:21px;font-weight:400}
+.photos.has{grid-template:minmax(0,1fr)/1fr}.photos.has button:not(.on){display:none}.photos .on small{display:block}
+.menu{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(0,1fr);gap:16px;padding:16px;background:var(--paper)}.menu button{display:flex;flex-direction:column;padding:0 0 10px;border:2px solid var(--ink);border-radius:4px;background:#fff;font-size:22px;font-weight:700;line-height:1.2;overflow:hidden}.menu img{flex:1;min-height:0;height:0;width:100%;object-fit:cover;border-bottom:2px solid var(--ink);margin-bottom:10px}
+@media (min-width:901px) and (max-height:900px){.upper #acts{min-height:44px;font-size:17px}}
+@media (max-width:1000px){#act{padding:8px}#act header{gap:12px;padding:8px 12px}#act header>div{grid-template-columns:1fr}#act header h2{font-size:25px}#act-say{font-size:17px;min-height:4.100em;align-content:start}#act-say b{font-size:22px}.menu{grid-template-columns:repeat(2,1fr)}#stage.way .tools{right:12px;max-width:none}}
+@media (max-width:560px){#act header{flex-wrap:wrap;gap:6px 10px}#act header>div{order:3;flex-basis:100%}#act header .b{min-height:44px;font-size:15px;padding:4px 12px}#act-read{margin-left:auto}#act .tools .b,#act .tools label{min-height:46px;padding:4px 10px;font-size:15px}#act .tools input{width:90px}.card{width:39vw}.card>span:first-child{min-height:150px}.card i{font-size:17px;padding:6px}.card big{font-size:22px}.card .flag{width:80px;height:60px}.cards{gap:10px;padding:10px}.cards .say,.cards ol{font-size:18px}.menu{gap:10px;padding:10px}.menu button{font-size:17px}.photos span,.photos small{font-size:17px}}
+@media (prefers-reduced-motion:reduce){.card>span:first-child{transition:none!important}}

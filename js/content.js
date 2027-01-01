@@ -134,7 +134,7 @@ const SEAS = [['Pacific Ocean', -140, 8], ['Atlantic Ocean', -38, 26], ['Atlanti
 // Pexels (https://www.pexels.com/photo/ID/), and 0 means no photo has been found yet, so the drawing is used.
 // Files are photos/XXX-place.jpg, photos/XXX-animal.jpg and photos/XXX-food.jpg.
 const PHOTOS = {
-  CYP: { animal: 33449890, place: 0, food: 40607633 },
+  CYP: { place: 1, animal: 33449890, food: 40607633 },
   FRA: { tall: true, place: 31976912, food: 26781874, animal: 7541189 },
   KEN: { place: 13983136, animal: 3529692, food: 0 },
   JPN: { animal: 347137, place: 35600154, food: 2323398 },

@@ -67,3 +67,9 @@ A second, separate website for Years 1 to 6. Pupils deliver suitcases by reading
 - Labels collected are kept on the device only. Nothing is typed and no personal information is asked for.
 
 Sources and licences: borders and sea names from Natural Earth (public domain); country facts from mledoze/countries (ODbL), with capitals checked against Natural Earth and flags compared with a second set; flags from flag-icons (MIT); airport codes from OurAirports (public domain); icons from Lucide (ISC); Andika, Rokkitt and Patrick Hand typefaces (Open Font Licence).
+
+## Activities
+
+`js/activities.js` and `css/activities.css` hold the activities that open over the atlas: oceans and seas, compass journeys, day and night, challenge cards, inside a volcano, the hungry giraffe, everyday life in Kenya, Aphrodite's Rock and the whale splash. Their pictures are in `data/acts/` and load only when an activity is opened. To add everyday life photos for another country, add four pictures named `data/acts/XXX-1.webp` to `XXX-4.webp`, a list in `LIFE`, and a button in `invites` in `js/atlas.js`.
+
+The photographs of Aphrodite's Rock (`photos/CYP-place.jpg`, `data/acts/rock/` and `data/acts/menu/rock.webp`) are private, so they are on the published page but not in this repository. Do not remove them from the published page when updating it.

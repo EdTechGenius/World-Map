@@ -308,7 +308,7 @@ const ORDER = ['CYP', 'USA', 'BRA', 'CHN', 'AUS', 'EGY', 'IND', 'CAN', 'TZA', 'R
 /* ---------- the frame loop ---------- */
 let lifeAt = 0, lastT = 0, choreAt = 0, choreFor = 0;
 const loop = t => {
-  requestAnimationFrame(loop); if (!ready) return;
+  requestAnimationFrame(loop); if (!ready || ACTS.on) return;
   const gap = t - lastT; lastT = t;
   if (flight) {
     const f = flight; if (!f.done) return; const q = Math.min(1, (f.done.currentTime ?? 0) / f.ms); cam = q >= 1 ? f.to : f.at(ease(q) * f.S); if (q > 0 && q < 1) f.gaps.push(gap);
@@ -359,6 +359,15 @@ const list = () => {
   for (const b of $('list').querySelectorAll('button')) { const on = b.dataset.c ? b.dataset.c === cont : b.dataset.p === here; b.setAttribute('aria-current', on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 };
 
+/* ---------- activities (js/activities.js) ---------- */
+const act = (k, from) => {
+  ACTS.set({ box: plates.world.box, colours: Object.fromEntries(Object.entries(CONTINENTS).map(([c, v]) => [c, v.colour])), get coast() { return units.map(u => u.lo).join(''); }, figures: U ? U.land : {}, order: ORDER.filter(i => PAGES[i]), name: i => byId[i]?.name, the, flag: i => flag(byId[i]),
+    show: (i, m) => show(i, m, 'renew'), hush, say: s => { speech = s; read(); }, closed: () => { lastT = performance.now(); dirty = true; } }, !!upper);
+  k ? ACTS.open(k, from) : ACTS.menu();
+};
+const invite = (k, words, from = '') => `<button data-act="${k}" data-from="${from}" class="wide">${words}</button>`;
+const invites = id => id === 'KEN' ? invite('life', 'Everyday life in Kenya') + invite('giraffe', 'Feed the giraffe') : id === 'CYP' ? invite('rock', 'Explore Aphrodite’s Rock') : '';
+
 /* ---------- the page that slides in ---------- */
 const people = n => { if (n < 50) return 'Hardly anyone'; const r = v => v < 10 ? Math.round(v) : Math.round(v / (v < 100 ? 1 : 10)) * (v < 100 ? 1 : 10);
   if (n >= 9.500e5) { const v = r(n / 1e6); return `About ${v} million`; } return n >= 1000 ? `About ${r(n / 1000)} thousand` : `About ${Math.round(n / 100) * 100 || Math.round(n / 10) * 10}`; };
@@ -377,7 +386,7 @@ const card = () => {
     if (shots) {
       const words = { place: ['Famous place', q[4][0], 'place-' + here, q[4][1]], animal: ['Animal', ...q[2]], food: ['Food', ...q[3]] };
       const [lead, ...rest] = Object.keys(shots).filter(k => words[k]).map(k => { const w = [...words[k]]; if (shots[k]) w[2] = `photos/${here}-${k}.jpg`; return plate(...w); });
-      el.innerHTML = top(`Back to ${c.name}`) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(note)}</p></div></div><div class="story${shots.tall ? ' tall' : ''}"><div class="lead">${lead}</div>${info}<div class="rest">${rest.join('')}</div></div>`;
+      el.innerHTML = top(`Back to ${c.name}`) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(note)}</p></div></div><div class="story${shots.tall ? ' tall' : ''}"><div class="lead">${lead}</div>${info}<div class="rest">${rest.join('')}</div></div>${invites(here)}`;
     } else el.innerHTML = top(`Back to ${c.name}`) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(note)}</p></div></div>` + info +
       (q ? plate('Famous place', q[4][0], 'place-' + here, q[4][1]) + `<div class="pair">${plate('Animal', ...q[2])}${plate('Food', ...q[3])}</div>` : '') + (q ? '' : '<p class="say">The pictures for this country are still being drawn.</p>');
     speech = q ? `${p.name}. ${q[4][0]}. ${q[4][1]} ${q[2][0]}. ${q[2][2]} ${q[3][0]}. ${q[3][2]} ${n} people live here. People speak ${q[1]}.` : `${p.name}. ${p.pop ? n + ' people live here.' : ''} ${lang ? `People speak ${lang}.` : ''} ${(CAPITALS[here] ?? p.cap) ? `The capital city is ${CAPITALS[here] ?? p.cap}.` : ''}`;
@@ -454,13 +463,14 @@ let last = '';
 $('surprise').onclick = () => { const l = ORDER.filter(i => i !== here && i !== last), id = l[Math.random() * l.length | 0]; last = id; mode = 'countries'; visit(id); };
 $('card').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.act) return act(b.dataset.act, b.dataset.from);
   if (upper && cardTap(b)) return;
   if ('back' in b.dataset) here ? go(cont, '') : go('', ''); else if ('shut' in b.dataset) page(false); else if ('read' in b.dataset) read(); else if (b.dataset.p) visit(b.dataset.p);
   else if (b.dataset.look) { $('look-img').src = art(b.dataset.look); $('look-img').alt = $('look-name').textContent = b.dataset.name; $('look-text').textContent = b.dataset.say; $('look').classList.toggle('scene', b.dataset.look.startsWith('place-')); $('look').classList.toggle('photo', b.dataset.look.startsWith('photos/')); $('look').showModal(); }
 };
 $('credits').onclick = () => { $('speed').textContent = `Speed check: ${pace ? Math.round(pace) + ' pictures a second' : 'zoom once, then look again'}. Screen ${innerWidth} × ${innerHeight}, scale ${devicePixelRatio}, level ${tier + 1}.`; $('about').showModal(); }; $('about').onclick = () => $('about').close();
 $('look').onclick = e => { if (e.target === $('look') || e.target === $('look-close')) $('look').close(); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && quest && !$('play').open) return stop(); if (e.key === 'Escape' && !quest && !$('play').open && !$('look').open && !$('about').open && !$('explain').open && (cont || upper?.spot)) upper ? back4() : here ? go(cont, '') : go('', ''); });
+addEventListener('keydown', e => { if (ACTS.on) return; if (e.key === 'Escape' && quest && !$('play').open) return stop(); if (e.key === 'Escape' && !quest && !$('play').open && !$('look').open && !$('about').open && !$('explain').open && (cont || upper?.spot)) upper ? back4() : here ? go(cont, '') : go('', ''); });
 if (document.fullscreenEnabled) { $('full').hidden = false; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); document.addEventListener('fullscreenchange', () => $('full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'); }
 const fromHash = () => { const [t, h = ''] = /\//.test(location.hash) || slugs[location.hash.slice(1)] ? location.hash.slice(1).split('/') : ['', location.hash.slice(1)]; wish = slugs[t] || ''; { const m = (KINDSOF[wish]) && h.match(/^(\w+)-(\w+)$/), s = m && SPOTS.find(s => s.id === m[2] && s.kind === m[1]); spotWish = s && KINDSOF[wish].includes(s.kind) ? m[2] : wish === 'biomes' && BIOMES[h] ? h : ''; } const c = Object.keys(CONTINENTS).find(i => CONTINENTS[i].slug === h), p = places.find(p => p.name && slug(p.name) === h); return c ? [c, ''] : p ? [p.cont, p.id] : ['', '']; };
 addEventListener('hashchange', () => { if (upper && location.hash.slice(1) === address()) return; if (!ready || (quest && !location.hash.slice(1))) return; if (quest) { leave(); here = '?'; } const [c, i] = fromHash(); if (wish) return enter(wish, c, i, spotWish); if (upper) { exit(); return go(c, i); } if (i !== here || (!i && c !== cont)) go(c, i); });
@@ -549,7 +559,7 @@ const visa = (kind, id, i, yes) => {
 };
 const finish = () => {
   const { kind, ids, got } = quest, n = got.filter(Boolean).length; stop();
-  $('play').innerHTML = `<h2>${n === ROUNDS ? 'You found all five!' : n ? `You found ${['', 'one', 'two', 'three', 'four'][n]} out of five!` : 'Now you know five more places!'}</h2><p>Tap a stamp to read about it.</p><div class="haul">${ids.map((id, i) => `<button data-see="${id}" class="${got[i] ? 'got' : ''}" aria-label="${esc(kind === 'animals' ? PAGES[id][2][0] : nameOf(kind, id))}">${visa(kind, id, i, got[i])}${kind === 'countries' ? flag(byId[id]) : ''}</button>`).join('')}</div><button data-game="${kind}" class="gold">Play again</button><button data-choose>Pick another game</button><button data-bye>Back to the map</button>`;
+  $('play').innerHTML = `<h2>${n === ROUNDS ? 'You found all five!' : n ? `You found ${['', 'one', 'two', 'three', 'four'][n]} out of five!` : 'Now you know five more places!'}</h2><p>Tap a stamp to read about it.</p><div class="haul">${ids.map((id, i) => `<button data-see="${id}" class="${got[i] ? 'got' : ''}" aria-label="${esc(kind === 'animals' ? PAGES[id][2][0] : nameOf(kind, id))}">${visa(kind, id, i, got[i])}${kind === 'countries' ? flag(byId[id]) : ''}</button>`).join('')}</div><button data-game="${kind}" class="gold">Play again</button><button data-choose>Pick another game</button><button data-whale>Call the whale</button><button data-bye>Back to the map</button>`;
   $('play').showModal();
 };
 const leave = () => { hush(); quest = null; document.body.classList.remove('playing'); for (const i of ['stop', 'stamps', 'quest', 'stamp']) $(i).hidden = true; $('home').textContent = 'Whole world'; dirty = true; };
@@ -568,11 +578,11 @@ const clues = (k, big) => {
   }
   if (q.miss) { const [x, y] = scr(q.miss[1], q.miss[2]); name(q.miss[0], x, y, 26 * big); }
 };
-$('find').onclick = choose; $('stop').onclick = stop;
+$('acts').onclick = () => act(); $('find').onclick = choose; $('stop').onclick = stop;
 $('quest').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('read' in b.dataset) read(); else if ('show' in b.dataset) found(false); else if (quest.at === ROUNDS - 1) finish(); else ask(); };
 $('play').onclick = e => {
   if (e.target === $('play')) return $('play').close(); const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.game) begin(b.dataset.game); else if ('choose' in b.dataset) { $('play').close(); choose(); } else { $('play').close(); const s = b.dataset.see; if (s) CONTINENTS[s] ? go(s, '') : (mode = 'countries', visit(s)); }
+  if ('whale' in b.dataset) { $('play').close(); act('whale'); } else if (b.dataset.game) begin(b.dataset.game); else if ('choose' in b.dataset) { $('play').close(); choose(); } else { $('play').close(); const s = b.dataset.see; if (s) CONTINENTS[s] ? go(s, '') : (mode = 'countries', visit(s)); }
 };
 
 /* ---------- years 4 to 6 ----------
@@ -772,7 +782,7 @@ const study = () => {
   const top = back => `<div class="top"><button data-back>${back}</button>${'speechSynthesis' in window ? '<button data-read>Read to me</button>' : ''}<button data-shut aria-label="Close this page"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>`, away = upper.zone ? `Back to ${CONTINENTS[upper.zone].name}` : 'Whole world';
   if (BIOMES[upper.spot]) {
     const f = BIOMES[upper.spot], i = Object.keys(BIOMES).indexOf(upper.spot), n = U.biomes.share[i], places = U.biomes.where[i].filter(c => c !== 'ATA');
-    el.innerHTML = top('Whole world') + `<div class="title"><i class="chip" style="background:${t.hues[i]}"></i><div><h2>${f[0]}</h2><p>About ${n}% of the world’s land</p></div></div><p class="say">${f[1]}</p><button class="shot" data-look="photos/${f[5]}.jpg" data-name="${f[0]}" data-say="${f[6]}"><img src="photos/${f[5]}.jpg" alt=""><small>${f[6]}</small></button>` +
+    el.innerHTML = top('Whole world') + `<div class="title"><i class="chip" style="background:${t.hues[i]}"></i><div><h2>${f[0]}</h2><p>About ${n}% of the world’s land</p></div></div><p class="say">${f[1]}</p><button class="shot" data-look="photos/${f[5]}.jpg" data-name="${f[0]}" data-say="${f[6]}"><img src="photos/${f[5]}.jpg" alt=""><small>${f[6]}</small></button>${upper.spot === 'savanna' ? invite('giraffe', 'Feed the giraffe') : ''}` +
       `${facts([...BIOMEFACTS[upper.spot], ['Plants', f[2]], ['Animals', f[3]]])}<h3>How life is adapted here</h3><ul class="adapt">${f[4].map(x => `<li>${x}</li>`).join('')}</ul><h3>${places.length > 2 ? 'Countries with the most of it' : 'Find it in'}</h3><div class="names">${places.map(c => `<button data-p="${c}">${flag(byId[c])}${esc(byId[c].name)}</button>`).join('')}</div>`;
     speech = `${f[0]}. ${f[1]} ${BIOMEFACTS[upper.spot].map(r => r.join(': ')).join('. ')}. Plants: ${f[2]}. Animals: ${f[3]}. ${f[4].join(' ')}`;
   } else if (EDGES[upper.spot]) {
@@ -788,7 +798,7 @@ const study = () => {
     speech = `${p[0]}. ${p.slice(3).map(plain).join(' ')}`;
   } else if (upper.spot) {
     const [kind, f] = spotOf(upper.spot), belt = Math.abs(f[2]) < 23.44 ? 'In the Tropics' : Math.abs(f[2]) > 66.56 ? 'In the polar region' : 'In the mid-latitudes', long = kind === 'river' || kind === 'range';
-    el.innerHTML = top('Whole world') + `<div class="title"><div><h2>${f[0]}</h2><p>${KINDS[kind]}</p></div></div>${f[3] ? `<p class="big">${f[3][0].toUpperCase() + f[3].slice(1)}</p>` : ''}<p class="say">${f[4]}</p>${shotOf(upper.spot)}${FILES[upper.spot] ? facts(FILES[upper.spot][0]) + FILES[upper.spot].slice(1).map(([h, x]) => `<h3>${h}</h3><p class="say">${rich(x)}</p>`).join('') + vocabulary(FILES[upper.spot].slice(1).map(x => x[1]).join(' '), kind === 'quake' ? ['epicentre', 'magnitude'] : []) : ''}` +
+    el.innerHTML = top('Whole world') + `<div class="title"><div><h2>${f[0]}</h2><p>${KINDS[kind]}</p></div></div>${f[3] ? `<p class="big">${f[3][0].toUpperCase() + f[3].slice(1)}</p>` : ''}<p class="say">${f[4]}</p>${shotOf(upper.spot)}${kind === 'volcano' && !/nyiragongo|erebus/.test(upper.spot) ? invite('volcano', 'See inside a volcano', /kilauea|fagradalsfjall/.test(upper.spot) ? 'runny' : 'thick') : ''}${FILES[upper.spot] ? facts(FILES[upper.spot][0]) + FILES[upper.spot].slice(1).map(([h, x]) => `<h3>${h}</h3><p class="say">${rich(x)}</p>`).join('') + vocabulary(FILES[upper.spot].slice(1).map(x => x[1]).join(' '), kind === 'quake' ? ['epicentre', 'magnitude'] : []) : ''}` +
       `<details><summary>Where is it?</summary><ul><li>${f[2] > 0 ? 'Northern' : 'Southern'} Hemisphere</li><li>${f[1] > 0 ? 'East' : 'West'} of the Prime Meridian</li><li>${belt}</li></ul>${kind === 'quake' ? '<p>This is the epicentre.</p>' : ''}${long ? '<p>This is for the middle of it. Look at the map to see how far it stretches.</p>' : ''}</details>` + (f[5].length ? `<h3>${kind === 'river' ? 'Flows through or along' : kind === 'quake' ? 'Countries to explore' : 'Found in'}</h3><div class="names">${f[5].map(i => `<button data-p="${i}">${flag(byId[i])}${esc(byId[i].name)}</button>`).join('')}</div>` : '');
     speech = `${f[0]}. ${KINDS[kind]}. ${f[3]}. ${f[4]} ${(FILES[upper.spot] || []).slice(1).map(([h, x]) => `${h}. ${plain(x)}`).join(' ')}`;
   } else if (upper.pair) {
@@ -806,7 +816,7 @@ const study = () => {
     const rows = [['Capital city', CAPITALS[here] ?? p.cap], ['Languages', q ? q[1] : and(p.lang) + (p.more ? ' and more' : '')], ...['people', 'income', 'life', 'climate', 'biomes'].filter(k => k !== T).map(k => [k === 'climate' ? 'Main climate' : k === 'biomes' ? 'Main biome' : THEMES[k].one, show(here, k)])];
     el.innerHTML = top(away) + `<div class="title">${flag(p)}<div><h2>${esc(p.name)}</h2><p>${esc(NOTES[here] || (p.of ? `Part of: ${p.of}` : `In ${CONTINENTS[cont].name}`))}</p></div></div><h3>${T === 'make' ? good : T === 'energy' && upper.source !== 'renew' ? `Electricity from ${POWER[upper.source][2]}` : t.one}</h3>${lead}${facts(rows)}` +
       (made.length ? `<h3>In the world’s top ten for</h3><div class="names forms">${made.map(m => `<button data-good="${m[2]}">${m[1]}<small>${m[0] === 1 ? 'Biggest' : nth(m[0]) + ' biggest'}</small></button>`).join('')}</div>` : '') +
-      `<button data-compare class="wide">Compare with another country</button>` + (shot ? `<div class="story"><div class="lead">${plate('Famous landmark', q[4][0], `photos/${here}-place.jpg`, q[4][1])}</div></div>` : '');
+      `<button data-compare class="wide">Compare with another country</button>${invites(here)}` + (shot ? `<div class="story"><div class="lead">${plate('Famous landmark', q[4][0], `photos/${here}-place.jpg`, q[4][1])}</div></div>` : '');
     speech = `${p.name}. ${T === 'quakes' ? (shook[0] || 'No') + ' ' + near : T === 'make' ? `${good}: ${show(here)} of the world’s total` : T === 'energy' && d.mix ? `Its electricity comes from: ${SOURCES.map((s, i) => [s[0], d.mix[i]]).filter(s => s[1] >= .1).sort((p, q) => q[1] - p[1]).map(s => `${s[0]}, ${share(s[1])}`).join('. ')}` : T === 'physical' ? forms.map(s => s.f[0]).join(', ') : `${t.one}: ${show(here)}`}. ${place} ` + rows.filter(x => x[1]).map(x => `${x[0]}: ${x[1]}.`).join(' ');
   }
   if (!calm.matches) dressCard(fresh); el.hidden = false; el.scrollTop = 0;
