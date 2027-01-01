@@ -72,6 +72,6 @@ Sources and licences: borders and sea names from Natural Earth (public domain); 
 
 `js/activities.js` and `css/activities.css` hold the activities that open over the atlas: build a volcano, challenge cards, oceans and seas, compass journeys, day and night, Aphrodite's Rock and the whale splash. Their pictures are in `data/acts/` and load only when an activity is opened.
 
-In Build a volcano, `VOLC` holds the words, photographs and number of eruptions for each of the four types, and `vlayers` works out the layers that each eruption leaves. Its photographs are in `photos/volcanoes/` (Pexels licence).
+In Build a volcano, `VOLC` holds the words, photographs and number of eruptions for each of the four types, and `vlayers` works out the layers that each eruption leaves. `LAVAS` holds the three types of lava and `HOW` the six steps of an eruption. Lava temperatures and silica are from the US Geological Survey. Its photographs are in `photos/volcanoes/` (Pexels licence).
 
 The photographs of Aphrodite's Rock (`photos/CYP-place.jpg`, `data/acts/rock/` and `data/acts/menu/rock.webp`) are private, so they are on the published page but not in this repository. Do not remove them from the published page when updating it.
