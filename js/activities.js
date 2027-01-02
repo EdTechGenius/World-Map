@@ -300,39 +300,39 @@ const splash = () => {
 /* ---------- challenge cards ---------- */
 const shuffle = l => l.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 const Up = s => s[0].toUpperCase() + s.slice(1);
-// question, how far apart two figures must be, how the answer is explained, a question to talk about, the heading for putting four in order
+// question, how far apart two figures must be, how the answer is explained, a question to talk about (a = highest, b = lowest), and for putting four in order: what to order by, which to tap first, what the next country has
 const ASK = {
-  people: ['Which country has more people?', (a, b) => Math.max(a, b) / Math.min(a, b) > 1.25, (a, b) => `${a} has more people than ${b}.`, 'Is it also the larger country on the map?', 'Tap the largest population first', 'more people'],
-  life: ['Where do people live longer, on average?', (a, b) => Math.abs(a - b) > 3, (a, b) => `On average, people live longer in ${a} than in ${b}.`, 'What helps people to live long, healthy lives?', 'Tap the longest life expectancy first', 'a longer life expectancy'],
-  energy: ['Which makes a larger share of its electricity from renewables?', (a, b) => Math.abs(a - b) > 8, (a, b) => `${a} makes a larger share of its electricity from renewables than ${b}.`, 'Which would it use most: water, wind or sun?', 'Tap the largest share of renewable electricity first', 'a larger share'],
-  income: ['Where is the average income higher?', (a, b) => Math.max(a, b) / Math.min(a, b) > 1.4, (a, b) => `The average income is higher in ${a} than in ${b}.`, 'An average hides differences. Does everyone in a country earn the same?'],
-  quakes: ['Which has had more strong earthquakes since 2000?', (a, b) => Math.abs(a - b) > 6, (a, b) => `${a} has had more strong earthquakes, in the country or close to it, than ${b}.`, 'Which plate boundaries are near it?'],
+  people: ['Which country has more people?', (a, b) => Math.max(a, b) / Math.min(a, b) > 1.25, (a, b) => `${a} has more people than ${b}.`, (a, b) => `Does ${a} also cover a larger area than ${b}?`, 'population', 'the largest population', 'a larger population'],
+  life: ['In which country do people live longer, on average?', (a, b) => Math.abs(a - b) > 3, (a, b) => `On average, people live longer in ${a} than in ${b}.`, () => 'What helps people to live long, healthy lives?', 'life expectancy', 'the highest life expectancy', 'a higher life expectancy'],
+  energy: ['Which country makes a larger share of its electricity from renewable sources?', (a, b) => Math.abs(a - b) > 8, (a, b) => `${a} makes a larger share of its electricity from renewable sources than ${b} does.`, a => `Which renewable sources do you think ${a} uses?`, 'renewable electricity', 'the largest share of renewable electricity', 'a larger share of renewable electricity'],
+  income: ['In which country is the average income higher?', (a, b) => Math.max(a, b) / Math.min(a, b) > 1.4, (a, b) => `The average income is higher in ${a} than in ${b}.`, () => 'Does everyone in a country earn the same amount? What might an average hide?'],
+  quakes: ['Which country has had more earthquakes of magnitude 6 or above since 2000?', (a, b) => Math.abs(a - b) > 6, (a, b) => `There have been more of these earthquakes in or near ${a} than in or near ${b}.`, a => `Which plate boundaries are near ${a}?`],
 };
 const MYSTERY = {
   EGY: ['I am in Africa.', 'Most of my land is desert.', 'The River Nile flows through me.', 'My capital city is Cairo.'],
-  JPN: ['I am in Asia.', 'I am made of thousands of islands.', 'I have many earthquakes, because four tectonic plates meet near me.', 'My capital city is Tokyo.'],
-  ISL: ['I am an island.', 'I have volcanoes and glaciers.', 'Almost all my electricity is renewable.', 'My capital city is Reykjavik.'],
+  JPN: ['I am in Asia.', 'I am made up of thousands of islands.', 'I have many earthquakes because four tectonic plates meet near me.', 'My capital city is Tokyo.'],
+  ISL: ['I am an island.', 'I have volcanoes and glaciers.', 'Almost all of my electricity comes from renewable sources.', 'My capital city is Reykjavik.'],
   BRA: ['Most of my land is in the Southern Hemisphere.', 'I am the largest country on my continent.', 'Most of the Amazon rainforest is here.', 'My capital city is Brasília.'],
   KEN: ['The Equator passes through me.', 'I have wide areas of savanna.', 'Lions, elephants and giraffes live here.', 'My capital city is Nairobi.'],
   IND: ['I am in Asia.', 'More than a billion people live here.', 'The River Ganges flows through me.', 'My capital city is New Delhi.'],
   AUS: ['I am in the Southern Hemisphere.', 'Much of my land is hot desert.', 'The Great Barrier Reef is off my coast.', 'My capital city is Canberra.'],
   GRC: ['I am in Europe.', 'I have thousands of islands.', 'The first Olympic Games were held here.', 'My capital city is Athens.'],
-  ITA: ['I am in Europe.', 'I have active volcanoes, such as Etna.', 'On the map, my shape looks like a boot.', 'My capital city is Rome.'],
+  ITA: ['I am in Europe.', 'I have active volcanoes, such as Mount Etna.', 'On the map, my shape looks like a boot.', 'My capital city is Rome.'],
   PER: ['I am in South America.', 'The Andes run through me.', 'Machu Picchu is here.', 'My capital city is Lima.'],
   CAN: ['I am one of the largest countries in the world.', 'Taiga covers much of my land.', 'I share a very long border with the United States.', 'My capital city is Ottawa.'],
   NOR: ['I am in Europe.', 'Part of me is inside the Arctic Circle.', 'My coast has many deep, narrow fjords.', 'My capital city is Oslo.'],
   CHN: ['I am in Asia.', 'More than a billion people live here.', 'The Yangtze, the longest river in Asia, flows through me.', 'My capital city is Beijing.'],
-  MEX: ['I am in North America.', 'I am on the Ring of Fire.', 'The Maya built pyramids here long ago.', 'My capital city has almost the same name as me.'],
-  NZL: ['I am in the Southern Hemisphere.', 'Most of my land is two large islands.', 'The kiwi, a bird that cannot fly, lives here.', 'My capital city is Wellington.'],
+  MEX: ['I am in North America.', 'I am on the Ring of Fire.', 'The Maya built pyramids here long ago.', 'My capital city has almost the same name as I do.'],
+  NZL: ['I am in the Southern Hemisphere.', 'Most of my land is on two large islands.', 'The kiwi, a bird that cannot fly, lives here.', 'My capital city is Wellington.'],
   NPL: ['I am in Asia.', 'I have no coast.', 'Part of the highest mountain in the world is here.', 'My capital city is Kathmandu.'],
   TUR: ['Part of my land is in Europe and part is in Asia.', 'I have coasts on the Black Sea and the Mediterranean Sea.', 'My largest city is Istanbul.', 'My capital city is Ankara.'],
   CYP: ['I am an island.', 'All of my land is in the Mediterranean biome.', 'Wild sheep called mouflon live in my mountains.', 'My capital city is Nicosia.'],
 };
 const challenge = () => {
-  const box = el('', 'cards'), KINDS = { high: 'Higher or lower', mystery: 'Mystery place', order: 'Put in order' }, U = X.figures, name = i => X.the(X.name(i)), fig = (i, m) => U[i]?.[m]?.[0], tell = (i, m) => m === 'quakes' ? String(fig(i, m)) : X.show(i, m);
+  const box = el('', 'cards'), KINDS = { high: 'Higher or lower', mystery: 'Mystery country', order: 'Put in order' }, U = X.figures, name = i => X.the(X.name(i)), fig = (i, m) => U[i]?.[m]?.[0], tell = (i, m) => m === 'quakes' ? `${fig(i, m)} earthquake${fig(i, m) === 1 ? '' : 's'}` : X.show(i, m);
   const pool = X.order.slice(0, 75).filter(i => U[i] && !/ISR|PSE|TWN|UNK|ESH|GRL/.test(i) && X.name(i)); let kind = 'high', round = 0, won = 0, used = [], was = '';
   const head = q => `<div class="row">${btns(Object.entries(KINDS), kind)}</div><p class="count">Card ${round + 1} of 5</p><h3>${q}</h3>`, tail = first => `<p class="say" role="status">${first}</p><button class="b gold" id="nx" hidden>${round === 4 ? 'See how you did' : 'Next card'}</button>`;
-  const ready = () => { pick(box, '[data-k]', b => { kind = b.dataset.k; start(); }); $('nx').onclick = () => { round++; round === 5 ? end() : play(); }; box.scrollTop = 0; }, say = s => box.querySelector('.say').textContent = s, close = ok => { if (ok) won++; $('nx').hidden = false; $('nx').scrollIntoView({ block: 'nearest' }); };
+  const ready = () => { pick(box, '[data-k]', b => { kind = b.dataset.k; start(); }); $('nx').onclick = () => { round++; round === 5 ? end() : play(); }; box.scrollTop = 0; }, say = (s, talk) => { box.querySelector('.say').innerHTML = s + (talk ? `<span><b>Talk about it:</b> ${talk}</span>` : ''); }, close = ok => { if (ok) won++; $('nx').hidden = false; $('nx').scrollIntoView({ block: 'nearest' }); };
   const card = i => `<button class="card" data-id="${i}"><span><i>${X.flag(i)}${X.name(i)}</i><i>${X.name(i)}<big></big></i></span></button>`, turnUp = (c, m) => { c.querySelector('big').textContent = tell(c.dataset.id, m); c.classList.add('up'); };
   const start = () => { round = won = 0; used = []; play(); };
   // four or two countries whose figures are clearly different, none of them seen in the last few cards
@@ -340,17 +340,17 @@ const challenge = () => {
   const play = () => {
     if (kind === 'high') {
       const m = shuffle(Object.keys(ASK).filter(k => k !== was))[0]; was = m; const [a, b] = deal(m, 2), win = fig(a, m) > fig(b, m) ? a : b, no = win === a ? b : a; box.innerHTML = head(ASK[m][0]) + `<div class="row">${card(a)}${card(b)}</div>` + tail('Tap the country you think is right.'); ready();
-      box.querySelectorAll('.card').forEach(c => c.onclick = () => { if (!$('nx').hidden) return; const ok = c.dataset.id === win; box.querySelectorAll('.card').forEach(x => turnUp(x, m)); say(`${ok ? ['Yes, well reasoned.', 'That is right.', 'Yes, good thinking.'][round % 3] : ['Compare the two figures.', 'The figures show something different.', 'This one surprises many people.'][round % 3]} ${Up(ASK[m][2](name(win), name(no)))} ${ASK[m][3]}`); close(ok); });
+      box.querySelectorAll('.card').forEach(c => c.onclick = () => { if (!$('nx').hidden) return; const ok = c.dataset.id === win; box.querySelectorAll('.card').forEach(x => turnUp(x, m)); say(`${ok ? ['Well reasoned.', 'That’s right.', 'Good thinking.'][round % 3] : ['Not this time.', 'The figures show something different.', 'This one surprises many people.'][round % 3]} ${Up(ASK[m][2](name(win), name(no)))}`, ASK[m][3](name(win), name(no))); close(ok); });
     } else if (kind === 'mystery') {
       const ids = Object.keys(MYSTERY), id = shuffle(ids.filter(i => !used.includes(i)))[0] || ids[0]; used = [...used, id].slice(-12); let k = 1, over = false; const clues = MYSTERY[id], show = () => { box.querySelector('ol').innerHTML = clues.slice(0, k).map(s => `<li>${s}</li>`).join(''); $('cl').hidden = k > 3 || over; };
       box.innerHTML = head('Which country am I?') + `<ol></ol><button class="b" id="cl">Another clue</button><div class="row">${shuffle([id, ...shuffle(ids.filter(i => i !== id)).slice(0, 3)]).map(i => `<button class="b guess" data-g="${i}">${X.flag(i)}${X.name(i)}</button>`).join('')}</div>` + tail('Use as few clues as you can.'); ready(); show(); $('cl').onclick = () => { k++; show(); };
       let wrong = 0; box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { if (over) return; if (b.dataset.g === id) { over = true; b.classList.add('gold'); say(`Yes, it is ${name(id)}. You used ${['', 'one clue', 'two clues', 'three clues', 'all four clues'][k]}.`); k = 4; show(); close(!wrong); } else { wrong++; b.disabled = true; say(`It is not ${name(b.dataset.g)}. Read each clue again${k < 4 ? ', or ask for another' : ''}.`); } });
     } else {
-      const m = shuffle(['people', 'life', 'energy'].filter(k => k !== was))[0]; was = m; const ids = deal(m, 4), sorted = [...ids].sort((a, b) => fig(b, m) - fig(a, m)); let k = 0, wrong = 0; box.innerHTML = head(ASK[m][4]) + `<div class="row four">${ids.map(card).join('')}</div>` + tail('Put all four in order, from highest to lowest.'); ready();
-      box.querySelectorAll('.card').forEach(c => c.onclick = () => { if (c.classList.contains('up')) return; const i = c.dataset.id; if (i !== sorted[k]) { wrong++; return say(`${Up(name(i))} comes later. One of the others has ${ASK[m][5]}.`); } k++; turnUp(c, m); c.querySelector('i+i').insertAdjacentHTML('afterbegin', `<b class="nth">${k}</b>`); if (k === 4) { say(`All four are in order. ${ASK[m][3]}`); close(!wrong); } else say(`Yes, ${name(i)} is number ${k}.`); });
+      const m = shuffle(['people', 'life', 'energy'].filter(k => k !== was))[0]; was = m; const ids = deal(m, 4), sorted = [...ids].sort((a, b) => fig(b, m) - fig(a, m)); let k = 0, wrong = 0; box.innerHTML = head('Put these countries in order of ' + ASK[m][4]) + `<div class="row four">${ids.map(card).join('')}</div>` + tail(`Tap the country with ${ASK[m][5]} first.`); ready();
+      box.querySelectorAll('.card').forEach(c => c.onclick = () => { if (c.classList.contains('up')) return; const i = c.dataset.id; if (i !== sorted[k]) { wrong++; return say(`${Up(name(i))} comes later. One of the others has ${ASK[m][6]}.`); } k++; turnUp(c, m); c.querySelector('i+i').insertAdjacentHTML('afterbegin', `<b class="nth">${k}</b>`); if (k === 4) { say('All four are in the right order.', ASK[m][3](name(sorted[0]), name(sorted[3]))); close(!wrong); } else say(`Yes, ${name(i)} comes ${['', 'first', 'second', 'third'][k]}.`); });
     }
   };
-  const end = () => { box.innerHTML = `<h3>${won === 5 ? 'You solved all five first time!' : won ? `You solved ${['', 'one', 'two', 'three', 'four'][won]} of the five first time` : 'You have met five new cards'}</h3><p class="say">${won > 2 ? 'Choose one answer that surprised you, and tell someone why.' : 'Choose one card you remember, and find those countries on the map.'}</p><div class="row"><button class="b gold" id="ag">Five more cards</button><button class="b" id="ot">Another kind of card</button><button class="b" id="wh">Call the whale</button></div>`; $('ag').onclick = start; $('ot').onclick = () => { const l = Object.keys(KINDS); kind = l[(l.indexOf(kind) + 1) % 3]; start(); }; $('wh').onclick = () => open('whale'); };
+  const end = () => { box.innerHTML = `<h3>${won === 5 ? 'You got all five right first time!' : won ? `You got ${['', 'one', 'two', 'three', 'four'][won]} out of five right first time` : 'You have finished all five cards'}</h3><p class="say">${won > 2 ? 'Choose an answer that surprised you and tell someone why.' : 'Choose a country you remember and find it on the map.'}</p><div class="row"><button class="b gold" id="ag">Five more cards</button><button class="b" id="ot">Try a different card game</button><button class="b" id="wh">Call the whale</button></div>`; $('ag').onclick = start; $('ot').onclick = () => { const l = Object.keys(KINDS); kind = l[(l.indexOf(kind) + 1) % 3]; start(); }; $('wh').onclick = () => open('whale'); };
   start(); challenge.pool = pool;
 };
 
@@ -402,7 +402,7 @@ const compass = () => {
 /* ---------- opening and closing ---------- */
 const PIC = n => `data/acts/${n}.webp`, rocks = ['bg', 'left', 'far', 'near', 'left-rim', 'far-rim', 'near-rim'];
 const LIST = {
-  cards: [challenge, () => 'Challenge cards', {}, 'Three kinds of card about the figures on your maps. Play on your own or in teams.'],
+  cards: [challenge, () => 'Challenge cards', {}, 'Three card games that use the facts and figures on your maps. Play on your own or in teams.'],
   water: [waters, () => upperYears ? 'Oceans and seas' : 'Oceans', { world: 'data/plates/world.webp' }],
   compass: [compass, () => 'Compass journeys', {}],
   night: [night, () => 'Day and night', {}],

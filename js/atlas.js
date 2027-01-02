@@ -478,7 +478,7 @@ addEventListener('hashchange', () => { if (upper && location.hash.slice(1) === a
 /* ---------- can you find…? ---------- */
 // Five things to find. There is no clock and no losing: a wrong tap says what was tapped, and after two a ring closes in.
 const GAMES = { continents: 'Continents', countries: 'Countries', animals: 'Animals' }, ROUNDS = 5, asked = {};
-const the = n => (/^(United |Netherlands|Philippines|Bahamas|Maldives|Comoros|Seychelles|Gambia|DR Congo|Republic|Central African|Dominican R)|Islands$/.test(n) ? 'the ' : '') + n;
+const the = n => (/^(United |Netherlands|Philippines|Bahamas|Maldives|Comoros|Seychelles|Gambia|Republic|Central African|Dominican R)|Islands$/.test(n) ? 'the ' : '') + n;
 const cutout = id => { const [x, y, w, h] = cuts[id], s = pics['cut-' + id] ||= (() => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(herd, x, y, w, h, 0, 0, w, h); return c.toDataURL(); })(); return `<img src="${s}" alt="">`; };
 const token = (kind, id) => kind === 'continents' ? shape(id) : kind === 'countries' ? flag(byId[id]) : cutout(id);
 const homeOf = id => quest.kind === 'continents' ? id : byId[id].cont;
