@@ -4,6 +4,9 @@
 @font-face{font-family:Andika;font-weight:700;src:url(../fonts/andika-latin-700-normal.woff2);unicode-range:U+0-FF,U+2000-206F,U+2212}
 @font-face{font-family:Fell;src:url(../fonts/im-fell-dw-pica-latin-400-normal.woff2)}
 @font-face{font-family:Fell;font-style:italic;src:url(../fonts/im-fell-dw-pica-latin-400-italic.woff2)}
+/* Fell has old-style numerals, in which 2000 looks like 2ooo, so its numbers come from Andika */
+@font-face{font-family:Fell;src:url(../fonts/andika-latin-400-normal.woff2);unicode-range:U+30-39}
+@font-face{font-family:Fell;font-style:italic;src:url(../fonts/andika-latin-400-normal.woff2);unicode-range:U+30-39}
 :root{color-scheme:only light;--ink:#3a2a22;--paper:#fff8e8;--cover:#b83a2e;--deep:#8f2a22;--gold:#f6cf62;--sea:#79c2c4}
 *{box-sizing:border-box;min-width:0}
 .flag{display:block;background:url(../data/flags.webp) 0 0/1600% calc(var(--rows)*100%)}

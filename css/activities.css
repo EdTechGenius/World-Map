@@ -1,4 +1,3 @@
-@font-face{font-family:Figures;src:url(../fonts/andika-latin-400-normal.woff2);unicode-range:U+30-39}
 /* The activities: one dialog over the whole atlas, with its message at the top and the picture below */
 #acts{min-height:56px;border:2px solid var(--ink);border-radius:4px;background:var(--paper);color:var(--ink);font-size:20px;font-weight:700;box-shadow:0 4px 0 var(--ink)}
 #acts:active{transform:translateY(4px);box-shadow:none}.playing #acts{display:none}
@@ -17,7 +16,7 @@
 #stage.way .tools{right:auto;max-width:calc(100% - 400px)}
 #stage .cards,#stage .menu,#stage .photos{position:absolute;inset:0;overflow:auto}
 .cards{display:grid;place-content:safe center;justify-items:center;gap:14px;padding:18px;background:var(--paper);text-align:center}
-.cards h3{max-width:22em;font-family:Figures,Fell,Georgia,serif;font-size:clamp(28px,3.4vw,48px);text-wrap:balance}.say span{display:block;margin-top:8px}.cards .count{margin:0;font-size:18px}.cards .say{min-height:4.2em;max-width:720px;margin:0;font-size:21px}
+.cards h3{max-width:22em;font-size:clamp(28px,3.4vw,48px);text-wrap:balance}.say span{display:block;margin-top:8px}.cards .count{margin:0;font-size:18px}.cards .say{min-height:4.2em;max-width:720px;margin:0;font-size:21px}
 .cards ol{min-height:5.8em;margin:0;padding-left:1.5em;text-align:left;font-size:23px}
 .row{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
 .guess{display:flex;align-items:center;gap:10px}.guess .flag{width:40px;height:30px;border:1px solid var(--ink)}
